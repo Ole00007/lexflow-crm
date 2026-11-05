@@ -168,8 +168,8 @@ def test_inapp_mode_uses_app_shell(client):
     assert a_src.lstrip().startswith("{% extends ") or "extends" in a_src
     assert 'extends "base.html"' in a_src
     # settings gear placed at the bottom of the sidebar
-    assert "sidebar_bottom" in a_src
-    assert "settings_page" in a_src
+    # sidebar identical to other pages: no page-specific sidebar override
+    assert "sidebar_bottom" not in a_src
     # no back button on the in-app view
     assert "Torna all'app" not in a_src and "roi-back" not in a_src
 
@@ -196,3 +196,14 @@ def test_default_route_is_app_shell_embed_stays_standalone(client):
     emb = client.get("/roi-calculator?embed=1")
     assert emb.status_code == 200
     assert "LexFlow workspace navigation" not in emb.get_data(as_text=True)
+
+
+def test_roi_app_shell_hides_only_kanban_link(client):
+    _clean()
+    os.environ["ROI_CALCULATOR_ENABLED"] = "true"
+    html = client.get("/roi-calculator").get_data(as_text=True)
+    side = html.split("</aside>")[0]
+    assert "LexFlow workspace navigation" in side
+    assert "/kanban" not in side
+    for label in ("Dashboard", "Contacts", "Matters", "Firm Team", "Calendar", "Tasks", "Templates", "Configuration"):
+        assert label in side
