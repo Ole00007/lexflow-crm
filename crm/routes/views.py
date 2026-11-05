@@ -441,13 +441,9 @@ def roi_calculator():
     # in-app mode: the visitor is authenticated, or the page was re-requested
     # as ?app=1 by the client after it found a JWT in localStorage (the server
     # cannot see localStorage, so the client helps it). Never in embed mode.
-    in_app = False
-    if not embed:
-        try:
-            in_app = bool(get_jwt_identity())
-        except Exception:
-            in_app = False
-        in_app = in_app or request.args.get('app') == '1'
+    # Default view (IT and EN) is the app shell (sidebar + menu); only the
+    # ?embed=1 iframe widget stays standalone with no app chrome.
+    in_app = not embed
     if in_app:
         return render_template('roi_calculator_app.html', embed=False)
     return render_template('roi_calculator.html', embed=embed)

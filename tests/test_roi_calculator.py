@@ -183,3 +183,16 @@ def test_inapp_mode_uses_app_shell(client):
     assert "/settings" in html
     # no standalone back button
     assert "Torna all'app" not in html
+
+
+def test_default_route_is_app_shell_embed_stays_standalone(client):
+    """Default /roi-calculator (any lang) shows the app sidebar; ?embed=1 stays
+    standalone with NO sidebar (marketing-site iframe target)."""
+    _clean()
+    os.environ["ROI_CALCULATOR_ENABLED"] = "true"
+    for url in ("/roi-calculator", "/roi-calculator?lang=en", "/roi-calculator?lang=it"):
+        html = client.get(url).get_data(as_text=True)
+        assert "LexFlow workspace navigation" in html, url
+    emb = client.get("/roi-calculator?embed=1")
+    assert emb.status_code == 200
+    assert "LexFlow workspace navigation" not in emb.get_data(as_text=True)
