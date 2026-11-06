@@ -445,7 +445,8 @@ def roi_calculator():
     # ?embed=1 iframe widget stays standalone with no app chrome.
     in_app = not embed
     if in_app:
-        return render_template('roi_calculator_app.html', embed=False, hide_kanban_link=True)
+        return render_template('roi_calculator_app.html', embed=False, hide_kanban_link=True,
+                               roi_lang='en' if request.args.get('lang') == 'en' else 'it')
     return render_template('roi_calculator.html', embed=embed)
 
 

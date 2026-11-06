@@ -113,7 +113,11 @@
 {% endblock %}
 
 {% block content %}
-<div class="roi-main" data-lang="it">
+<div class="roi-main" data-lang="{{ roi_lang|default('it') }}">
+  <nav class="roi-lang" aria-label="Lingua / Language" style="display:flex;justify-content:flex-end;gap:4px;margin-bottom:8px">
+    <button type="button" class="roi-lang-btn{% if roi_lang|default('it') == 'it' %} active{% endif %}" data-lang="it" aria-pressed="{{ 'true' if roi_lang|default('it') == 'it' else 'false' }}">IT</button>
+    <button type="button" class="roi-lang-btn{% if roi_lang|default('it') == 'en' %} active{% endif %}" data-lang="en" aria-pressed="{{ 'true' if roi_lang|default('it') == 'en' else 'false' }}">EN</button>
+  </nav>
   <section class="roi-hero">
     <p class="roi-eyebrow" data-it="Tempo recuperato, valore reale" data-en="Time saved, real value">Tempo recuperato, valore reale</p>
     <h1 data-it="Quante ore recupera il tuo studio con LexFlow?" data-en="How many hours does your firm win back with LexFlow?">Quante ore recupera il tuo studio con LexFlow?</h1>
@@ -378,7 +382,7 @@
   function $(id) { return document.getElementById(id); }
   function readVal(id, fb) { var v = $(id); return v && v.value !== '' ? Number(v.value) : fb; }
 
-  function lang() { return document.body.getAttribute('data-lang') || document.querySelector('.roi-main').getAttribute('data-lang') || 'it'; }
+  function lang() { return document.querySelector('.roi-main').getAttribute('data-lang') || document.body.getAttribute('data-lang') || 'it'; }
 
   function applyDataAttrs() {
     var l = lang();
@@ -620,6 +624,17 @@
   }
 
   INPUT_IDS.forEach(function (id) { var el = $(id); if (el) el.addEventListener('input', update); });
+
+  document.querySelectorAll('.roi-lang-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var l = btn.getAttribute('data-lang');
+      document.querySelector('.roi-main').setAttribute('data-lang', l);
+      document.documentElement.setAttribute('lang', l);
+      document.querySelectorAll('.roi-lang-btn').forEach(function (b) { var on = b.getAttribute('data-lang') === l; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      applyDataAttrs();
+      update();
+    });
+  });
 
   applyDataAttrs();
   update();

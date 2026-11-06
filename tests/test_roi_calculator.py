@@ -207,3 +207,14 @@ def test_roi_app_shell_hides_only_kanban_link(client):
     assert "/kanban" not in side
     for label in ("Dashboard", "Contacts", "Matters", "Firm Team", "Calendar", "Tasks", "Templates", "Configuration"):
         assert label in side
+
+
+def test_roi_app_shell_has_language_toggle(client):
+    _clean()
+    os.environ["ROI_CALCULATOR_ENABLED"] = "true"
+    it = client.get("/roi-calculator").get_data(as_text=True)
+    assert "class=\"roi-lang\"" in it
+    assert "roi-main\" data-lang=\"it\"" in it
+    en = client.get("/roi-calculator?lang=en").get_data(as_text=True)
+    assert "roi-main\" data-lang=\"en\"" in en
+    assert "roi-lang-btn active\" data-lang=\"en\"" in en
