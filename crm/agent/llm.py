@@ -135,7 +135,7 @@ def polish_draft(kind: str, language: str, baseline: str, facts: Dict[str, Any],
                  + _DATA_RULE + f' Write in {lang}. Use ONLY the facts/documents provided. Separate sections: '
                  '1) Established facts (each tied to its source document), 2) Inferences (label as inference), '
                  '3) Evidence gaps / what to obtain, 4) Risks and likely counter-arguments, 5) Proposed next steps for the lawyer to decide. '
-                 'Never invent dates, amounts or names. Do not claim anything was sent or filed.')
+                 'Never invent dates, amounts or names. Quote messages with their date where the source gives one. Do not add a greeting, sign-off or signature block. Do not claim anything was sent or filed.')
         user = (f'Draft type: strategy\n<facts>\n{json.dumps(facts, ensure_ascii=False)[:max_chars()]}\n</facts>\n'
                 f'Lawyer instruction (may be empty): {note[:600]}\n\nBaseline:\n<document>\n{baseline[:max_chars()]}\n</document>')
         return complete(sys_p, user, max_tokens=1800)

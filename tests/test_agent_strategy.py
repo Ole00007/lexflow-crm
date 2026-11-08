@@ -32,3 +32,12 @@ def test_strategy_prompt_used(monkeypatch):
     monkeypatch.setattr(llm, 'complete', lambda s, u, max_tokens=0: seen.update(s=s, t=max_tokens) or 'ok')
     llm.polish_draft('strategy', 'en', 'base', {'a': 1})
     assert 'Evidence gaps' in seen['s'] and 'INTERNAL' in seen['s'] and seen['t'] >= 1500
+
+
+def test_strategy_phrasing_is_a_draft_intent():
+    from crm.agent import intents
+    for g in ('Draft a strategy proposal for matter Rasing separazione', 'Prepara una strategia per la pratica Rasing',
+              'write a strategic note for matter X'):
+        assert intents.is_draft(g), g
+        assert intents.draft_kind(g) == 'strategy', g
+    assert intents.draft_kind('draft client update for matter X') == 'client_update'

@@ -175,7 +175,7 @@ def date_issue(goal: str, today: Optional[date] = None) -> Optional[str]:
 _SUMM_RE = re.compile(r"\b(?:summari[sz]e|summary of|sum up|riassumi|riassunto di|sintesi di|sintetizza)\b\s*(?:the\s+|il\s+|lo\s+|la\s+)?(?:document\s+|documento\s+|file\s+)?(?P<q>.*)$", re.I)
 _READ_RE = re.compile(r"\b(?:read|open|leggi|apri)\s+(?:the\s+|il\s+|lo\s+)?(?:document|doc|file|documento)\s+(?P<q>.*)$", re.I)
 _LISTDOC_RE = re.compile(r"\b(?:documents?|documenti|docs|allegati|attachments|files)\b", re.I)
-_DRAFT_RE = re.compile(r"\b(?:draft|write|prepare|compose|bozza|prepara|scrivi|redigi)\b.*\b(?:letter|email|mail|update|reminder|lettera|aggiornamento|promemoria|richiesta|request)\b", re.I)
+_DRAFT_RE = re.compile(r"\b(?:draft|write|prepare|compose|bozza|prepara|scrivi|redigi)\b.*\b(?:letter|email|mail|update|reminder|lettera|aggiornamento|promemoria|richiesta|request|strategy|strategic note|strategia|nota strategica|proposta strategica)\b", re.I)
 _IT_MARK = re.compile(r"\b(bozza|prepara|scrivi|redigi|lettera|aggiornamento|promemoria|richiesta|pratica|cliente|documenti|riassumi|della|per la)\b", re.I)
 
 

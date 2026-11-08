@@ -278,13 +278,29 @@ class AgentTools:
                 facts = {'matter': matter.get('title'), 'ref': matter.get('display_id') or matter.get('case_no'),
                          'status': matter.get('status'), 'client': (matter.get('contact_name') or '').replace('(client)', '').strip(),
                          'upcoming_dates': [str(e.get('start_datetime'))[:16] + ' ' + str(e.get('title') or '') for e in events[:5]]}
-                polished = llm.polish_draft(kind, language, d['text'], facts, note)
+                baseline = d['text']
+                if kind == 'strategy':  # internal note: ground it in the matter's documents (only when the model opt-in is on)
+                    parts, budget = [], llm.max_chars()
+                    for doc in self._doc_candidates('', int(caseid))[:12]:
+                        if budget <= 0:
+                            break
+                        try:
+                            txt = self._load_document(doc)[0] or ''
+                        except Exception:
+                            continue
+                        chunk = txt[:min(budget, 8000)]
+                        if chunk.strip():
+                            parts.append(f"### SOURCE: {str(doc.get('name'))[:80]}\n{chunk}")
+                            budget -= len(chunk)
+                    if parts:
+                        baseline = '\n\n'.join(parts) + '\n\n' + baseline
+                polished = llm.polish_draft(kind, language, baseline, facts, note)
                 first = d['text'].splitlines()[0] if d['text'].lstrip().upper().startswith('DRAFT') else ''
                 text = polished if (not first or polished.lstrip().upper().startswith('DRAFT')) else first + '\n\n' + polished
                 ai = True
             except llm.LLMError:
                 pass
-        return wrap_untrusted_data({'found': True, 'subject': d['subject'], 'draft': text[:3300], 'ai': ai})
+        return wrap_untrusted_data({'found': True, 'subject': d['subject'], 'draft': text[:(9000 if kind == 'strategy' else 3300)], 'ai': ai})
 
     def list_tasks(self, *, query: str = '', status: str = '', limit: int = 15) -> Dict[str, Any]:
         rows = self._call('GET', '/api/tasks/', raw=True)
