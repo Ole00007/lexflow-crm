@@ -88,6 +88,16 @@ def _require_str(args: Dict[str, Any], key: str, max_len: int = 500) -> str:
     return value
 
 
+def read_cap() -> int:
+    """Per-call ceiling for read_document. Env LEXFLOW_AGENT_READ_MAX_CHARS (default 3000, hard max 30000)."""
+    import os
+    try:
+        v = int(os.environ.get('LEXFLOW_AGENT_READ_MAX_CHARS', '3000'))
+    except ValueError:
+        v = 3000
+    return max(200, min(v, 30000))
+
+
 def validate_tool_call(tool: str, args: Dict[str, Any]) -> Dict[str, Any]:
     spec = TOOL_SPECS.get(tool)
     if not spec:
@@ -118,9 +128,9 @@ def validate_tool_call(tool: str, args: Dict[str, Any]) -> Dict[str, Any]:
             raise AgentGuardError('status is not allowed')
         cleaned['status'] = status
     if tool == 'read_document':
-        cleaned['max_chars'] = max(200, min(int(cleaned.get('max_chars', 2500)), 3000))
+        cleaned['max_chars'] = max(200, min(int(cleaned.get('max_chars', 2500)), read_cap()))
     if tool == 'draft_document':
-        if cleaned['kind'] not in ('client_update', 'document_request', 'deadline_reminder'):
+        if cleaned['kind'] not in ('client_update', 'document_request', 'deadline_reminder', 'strategy'):
             raise AgentGuardError('kind is not allowed')
         if cleaned.get('language', 'en') not in ('it', 'en'):
             raise AgentGuardError('language must be it or en')

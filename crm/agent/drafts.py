@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-KINDS = ('client_update', 'document_request', 'deadline_reminder')
+KINDS = ('client_update', 'document_request', 'deadline_reminder', 'strategy')
 
 _T = {
     'it': {
@@ -20,6 +20,8 @@ _T = {
         'req_close': 'Può inviarli rispondendo a questa email o consegnarli in studio. Grazie per la collaborazione.',
         'rem_subject': 'Promemoria scadenze — pratica {title} ({ref})',
         'rem_intro': 'Le ricordiamo le prossime scadenze relative alla pratica "{title}" ({ref}):',
+        'strategy_subject': 'NOTA STRATEGICA — pratica {title} ({ref})',
+        'strategy_intro': 'Nota strategica interna per il legale — da rielaborare con il modello prima dell\'uso.',
         'placeholder': '[inserire i documenti richiesti]',
     },
     'en': {
@@ -36,6 +38,8 @@ _T = {
         'req_close': 'You may reply to this email or bring them to the office. Thank you for your cooperation.',
         'rem_subject': 'Deadline reminder — matter {title} ({ref})',
         'rem_intro': 'This is a reminder of the upcoming deadlines for the matter "{title}" ({ref}):',
+        'strategy_subject': 'STRATEGY NOTE — matter {title} ({ref})',
+        'strategy_intro': 'Internal strategy note for counsel — rework with the model before use.',
         'placeholder': '[list the requested documents]',
     },
 }
@@ -59,6 +63,18 @@ def build_draft(kind: str, lang: str, matter: Dict[str, Any], tasks: List[Dict[s
     if kind == 'document_request':
         subject = t['req_subject'].format(**ctx)
         body = [t['req_intro'].format(**ctx), note.strip() and f'- {note.strip()}' or f"- {t['placeholder']}", '', t['req_close']]
+    elif kind == 'strategy':
+        subject = t['strategy_subject'].format(**ctx)
+        common = (t['strategy_intro'], '',
+                  '1. Apertura / posizione negoziale:', f"- {note.strip() or t['placeholder']}",
+                  '', '2. Fatti da sostenere con prove solide:')
+        body = [common[0] if lang == 'it' else common[0],
+                '', common[1],
+                common[2], f"- {note.strip() or t['placeholder']}",
+                '', common[3],
+                f"- {_bullets([str(x.get('title')) for x in tasks][:5], t['none'])}",
+                '', '3. Contro-accuse da anticipare: (da integrare)', '', '4. Prossimi passi:',
+                f"- {_bullets(ev_rows or [str(x.get('title')) for x in tasks][:6], t['none'])}"]
     elif kind == 'deadline_reminder':
         subject = t['rem_subject'].format(**ctx)
         body = [t['rem_intro'].format(**ctx), _bullets(ev_rows or [f"{x.get('title')}" for x in tasks if x.get('duedate')][:6], t['none'])]

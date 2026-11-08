@@ -130,6 +130,15 @@ def polish_draft(kind: str, language: str, baseline: str, facts: Dict[str, Any],
     sys_p = ('You draft correspondence for a law firm, for the lawyer to review and sign. ' + _DATA_RULE +
              f' Write in {lang}, professional and concise. Use ONLY the facts provided. Never mention internal task names or '
              'internal notes. Keep the first line "Subject: …". Do not claim anything was sent or filed.')
+    if kind == 'strategy':
+        sys_p = ('You prepare an INTERNAL strategy note for a lawyer to review; it is not client correspondence and not legal advice. '
+                 + _DATA_RULE + f' Write in {lang}. Use ONLY the facts/documents provided. Separate sections: '
+                 '1) Established facts (each tied to its source document), 2) Inferences (label as inference), '
+                 '3) Evidence gaps / what to obtain, 4) Risks and likely counter-arguments, 5) Proposed next steps for the lawyer to decide. '
+                 'Never invent dates, amounts or names. Do not claim anything was sent or filed.')
+        user = (f'Draft type: strategy\n<facts>\n{json.dumps(facts, ensure_ascii=False)[:max_chars()]}\n</facts>\n'
+                f'Lawyer instruction (may be empty): {note[:600]}\n\nBaseline:\n<document>\n{baseline[:max_chars()]}\n</document>')
+        return complete(sys_p, user, max_tokens=1800)
     user = (f'Draft type: {kind}\n<facts>\n{json.dumps(facts, ensure_ascii=False)[:4000]}\n</facts>\n'
             f'Lawyer instruction (may be empty): {note[:300]}\n\nBaseline draft to improve (keep its factual content):\n'
             f'<document>\n{baseline[:3000]}\n</document>')

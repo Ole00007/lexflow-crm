@@ -1,0 +1,34 @@
+from __future__ import annotations
+import os, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from crm.agent import guard, llm, drafts
+
+
+def test_read_cap_default_and_env(monkeypatch):
+    monkeypatch.delenv('LEXFLOW_AGENT_READ_MAX_CHARS', raising=False)
+    assert guard.validate_tool_call('read_document', {'query': 'x', 'max_chars': 99999})['max_chars'] == 3000
+    monkeypatch.setenv('LEXFLOW_AGENT_READ_MAX_CHARS', '20000')
+    assert guard.validate_tool_call('read_document', {'query': 'x', 'max_chars': 99999})['max_chars'] == 20000
+    monkeypatch.setenv('LEXFLOW_AGENT_READ_MAX_CHARS', '999999')
+    assert guard.read_cap() == 30000
+    monkeypatch.setenv('LEXFLOW_AGENT_READ_MAX_CHARS', 'junk')
+    assert guard.read_cap() == 3000
+
+
+def test_strategy_kind_allowed_and_bad_kind_rejected():
+    ok = guard.validate_tool_call('draft_document', {'kind': 'strategy', 'language': 'en', 'caseid': 1})
+    assert ok['kind'] == 'strategy'
+    try:
+        guard.validate_tool_call('draft_document', {'kind': 'delete_all', 'language': 'en', 'caseid': 1})
+        assert False
+    except guard.AgentGuardError:
+        pass
+    assert 'strategy' in drafts.KINDS
+
+
+def test_strategy_prompt_used(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(llm, 'complete', lambda s, u, max_tokens=0: seen.update(s=s, t=max_tokens) or 'ok')
+    llm.polish_draft('strategy', 'en', 'base', {'a': 1})
+    assert 'Evidence gaps' in seen['s'] and 'INTERNAL' in seen['s'] and seen['t'] >= 1500

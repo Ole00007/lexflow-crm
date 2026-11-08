@@ -223,6 +223,8 @@ def is_list_docs(goal: str) -> bool:
 
 def draft_kind(goal: str) -> str:
     t = (goal or '').lower()
+    if any(w in t for w in ('strateg', 'piano', 'pianific', 'proposta strateg')):
+        return 'strategy'
     if any(w in t for w in ('reminder', 'promemoria', 'deadline', 'scadenz')):
         return 'deadline_reminder'
     if any(w in t for w in ('request', 'richiesta', 'documents needed', 'chiedere')):
