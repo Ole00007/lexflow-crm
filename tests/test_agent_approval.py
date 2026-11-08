@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import os
+from datetime import date as _d, timedelta as _td
+_FUT = (_d.today() + _td(days=60)).isoformat()          # future task due date
+_FUT_EVT = (_d.today() + _td(days=70)).isoformat()      # future hearing date
 import sys
 import threading
 from datetime import datetime, timedelta
@@ -18,7 +21,7 @@ from crm.extensions import db  # noqa: E402
 from crm.models.agent_audit import AgentPendingAction  # noqa: E402
 from crm.models.task import Task  # noqa: E402
 
-MSG = 'Create task Hardening probe for matter Rasing separazione due 2026-11-03'
+MSG = f'Create task Hardening probe for matter Rasing separazione due {_FUT}'
 
 
 def _propose(state, who='super', msg=MSG):
@@ -123,7 +126,7 @@ def test_superadmin_may_reject_but_not_approve_someone_elses_action():
     with st['app'].app_context():
         owner = User.query.filter_by(email='olesya00007@google.com').first()
         rid = str(uuid.uuid4())
-        args_json = serialize_args({'title': 'Hardening probe two', 'duedate': '2026-11-03'})
+        args_json = serialize_args({'title': 'Hardening probe two', 'duedate': _FUT})
         db.session.add(AgentRun(workspace_id=owner.workspace_id, user_id=owner.id, run_id=rid,
                                 goal='probe', status='pending_approval'))
         a = AgentPendingAction(workspace_id=owner.workspace_id, user_id=owner.id, run_id=rid, tool='create_task',
