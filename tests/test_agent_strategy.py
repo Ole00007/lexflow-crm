@@ -41,3 +41,16 @@ def test_strategy_phrasing_is_a_draft_intent():
         assert intents.is_draft(g), g
         assert intents.draft_kind(g) == 'strategy', g
     assert intents.draft_kind('draft client update for matter X') == 'client_update'
+
+
+def test_strategy_token_budget_is_generous_and_configurable(monkeypatch):
+    monkeypatch.delenv('LEXFLOW_AGENT_LLM_STRATEGY_TOKENS', raising=False)
+    assert llm.strategy_tokens() == 8000
+    monkeypatch.setenv('LEXFLOW_AGENT_LLM_STRATEGY_TOKENS', '100')
+    assert llm.strategy_tokens() == 1800          # floor
+    monkeypatch.setenv('LEXFLOW_AGENT_LLM_STRATEGY_TOKENS', 'x')
+    assert llm.strategy_tokens() == 8000
+    seen = {}
+    monkeypatch.setattr(llm, 'complete', lambda s, u, max_tokens=0: seen.update(t=max_tokens) or 'ok')
+    llm.polish_draft('strategy', 'en', 'b', {})
+    assert seen['t'] == 8000

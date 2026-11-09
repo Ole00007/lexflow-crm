@@ -62,6 +62,14 @@ def enabled() -> bool:
     return bool(endpoint() and models() and _env('LEXFLOW_AGENT_LLM_DOCS').lower() in ('1', 'true', 'yes', 'on'))
 
 
+def strategy_tokens() -> int:
+    """Output budget for strategy notes. Reasoning models spend part of it on hidden thinking, so keep it generous. Env LEXFLOW_AGENT_LLM_STRATEGY_TOKENS."""
+    try:
+        return max(1800, min(int(_env('LEXFLOW_AGENT_LLM_STRATEGY_TOKENS', '8000')), 32000))
+    except ValueError:
+        return 8000
+
+
 def max_chars() -> int:
     try:
         return max(1000, int(_env('LEXFLOW_AGENT_LLM_MAX_CHARS', '12000')))
@@ -149,7 +157,7 @@ def polish_draft(kind: str, language: str, baseline: str, facts: Dict[str, Any],
                  'Never invent dates, amounts or names. Quote messages with their date where the source gives one. Do not add a greeting, sign-off or signature block. Do not claim anything was sent or filed.')
         user = (f'Draft type: strategy\n<facts>\n{json.dumps(facts, ensure_ascii=False)[:max_chars()]}\n</facts>\n'
                 f'Lawyer instruction (may be empty): {note[:600]}\n\nBaseline:\n<document>\n{baseline[:max_chars()]}\n</document>')
-        return complete(sys_p, user, max_tokens=1800)
+        return complete(sys_p, user, max_tokens=strategy_tokens())
     if profile_block:
         sys_p += ' ' + profile_block
     user = (f'Draft type: {kind}\n<facts>\n{json.dumps(facts, ensure_ascii=False)[:4000]}\n</facts>\n'
