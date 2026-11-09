@@ -16,9 +16,15 @@ Kinds: `client_update`, `document_request`, `deadline_reminder` (client-facing),
 - Add or override profiles without code: JSON file at `LEXFLOW_AGENT_PROFILES_FILE` (`{id: {label, formality, length, style, avoid}}`). Remove the file to revert.
 - Every draft reply reports `profile`, `model` and `model_failures`. With no model (or when it fails) the offline template is returned.
 
+## Notes to Obsidian (tool `save_note`)
+- Say "save this as a note in Obsidian" (saves Elisa's previous answer), "save note in Obsidian: <text>", optionally "titled: <title>".
+- **No confirmation step** (owner decision, 2026-11-09) — so the guards are hard: superadmin only; off unless `LEXFLOW_AGENT_NOTES=1`; needs `LEXFLOW_VAULT_DIR`; writes ONLY into `_Inbox/Elisa/` (`LEXFLOW_AGENT_NOTES_REL` to change the folder, never outside the vault, no dot-folders); creates a new file each time and never overwrites; strips any frontmatter/`## Links` in the text and adds its own (`tags, project, home, source: elisa, created`, `## Links` with [[LexFlow]]); body max 6000 chars. `memory-curator` later moves the note from the inbox to its `home:` folder (vault rule).
+- Obsidian only. Nothing is sent to Hindsight by Elisa (the vault→Hindsight sync is a separate, existing process).
+- Revoke: unset `LEXFLOW_AGENT_NOTES`.
+
 ## Where drafts and templates live
 - **Templates**: code, not database. `crm/agent/drafts.py` (EN/IT texts per kind), `crm/agent/profiles.py` (profile data), prompts in `crm/agent/llm.py`. Matter checklists are separate: `crm/services/checklist_templates.py`.
-- **Drafts**: NOT stored as documents. A draft is generated on request and returned in the chat reply; its text is kept in the chat run record (`agent_runs.final_text`, audit rows in `agent_audit`, model `crm/models/agent_audit.py`). To keep one, the lawyer saves it as an attachment on the matter (`/api/attachments/`, `.txt/.doc/.docx/.pdf`) — attachments are the only durable store for drafts. Nothing is written to the Obsidian vault by Elisa.
+- **Drafts**: NOT stored as documents. A draft is generated on request and returned in the chat reply; its text is kept in the chat run record (`agent_runs.final_text`, audit rows in `agent_audit`, model `crm/models/agent_audit.py`). To keep one, the lawyer saves it as an attachment on the matter (`/api/attachments/`, `.txt/.doc/.docx/.pdf`) — attachments are the only durable store for drafts. The only thing Elisa writes to the Obsidian vault is a note the user explicitly asks for (see Notes to Obsidian).
 
 ## Model settings (environment only — change or revoke without code)
 | Variable | Purpose |
@@ -29,6 +35,7 @@ Kinds: `client_update`, `document_request`, `deadline_reminder` (client-facing),
 | `LEXFLOW_AGENT_LLM_STRATEGY_TOKENS` (8000) | output budget for strategy notes; reasoning models can return an empty answer if too low |
 | `LEXFLOW_AGENT_READ_MAX_CHARS` (3000, max 30000) | how much of a document `read_document` returns |
 | `LEXFLOW_AGENT_PROFILES_FILE` | optional JSON with extra client profiles |
+| `LEXFLOW_AGENT_NOTES` (=1) / `_NOTES_REL` (`_Inbox/Elisa`) | allow `save_note` / target folder inside the vault |
 
 Demo boot (local, port 5057): `~/.hermes/profiles/backend-dev/cache/scratch/elisa_boot_5057.py` — Nous inference API, key read from the Hermes `auth.json` (never stored), refreshed every 5 minutes. Restart only under the `port-5057` lock.
 

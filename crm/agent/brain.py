@@ -421,3 +421,21 @@ class HttpLLMBrain(Brain):
         payload = {'model': self.model, 'messages': messages, 'temperature': 0}
         data = self.transport(payload) if self.transport else self._default_transport(payload)
         return self._parse_message(data)
+
+
+
+class NoteBrain(Brain):
+    """One fixed step: run save_note (no confirmation by Ole's decision; superadmin + LEXFLOW_AGENT_NOTES + inbox-only + never overwrites)."""
+
+    def __init__(self, title: str, body: str, matter: str = ''):
+        self.title, self.body, self.matter = title, body, matter
+
+    def next_step(self, goal: str, history: List[Dict[str, Any]]) -> Dict[str, Any]:
+        if history:
+            res = (history[-1].get('result') or {}).get('untrusted_data') or {}
+            body = res.get('body') or {}
+            return {'final': f"Saved to your Obsidian vault: {body.get('path_rel', '_Inbox/Elisa')}"}
+        args = {'title': self.title, 'body': self.body}
+        if self.matter:
+            args['matter'] = self.matter
+        return {'tool': 'save_note', 'args': args}

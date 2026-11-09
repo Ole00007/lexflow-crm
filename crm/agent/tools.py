@@ -330,6 +330,49 @@ class AgentTools:
     def create_task(self, **args: Any) -> Dict[str, Any]:
         return self._call('POST', '/api/tasks/', json=args, extra_headers={'X-Agent-Name': 'lexflow-agent'})
 
+    def save_note(self, *, title: str, body: str, caseid: Optional[int] = None, matter: str = '') -> Dict[str, Any]:
+        """Write ONE new markdown note into the vault inbox. Superadmin only, flag LEXFLOW_AGENT_NOTES=1, never overwrites."""
+        import os, re as _re
+        from datetime import date as _date, datetime as _dt
+        from flask_jwt_extended import get_jwt_identity
+        from ..models.user import User
+        u = User.query.filter_by(id=int(get_jwt_identity()), is_deleted=False).first()
+        if not u or u.role != 'superadmin':
+            return wrap_untrusted_data({'status_code': 403, 'error': 'only a superadmin can save notes to the vault'})
+        if (os.environ.get('LEXFLOW_AGENT_NOTES') or '').strip().lower() not in ('1', 'true', 'yes', 'on'):
+            return wrap_untrusted_data({'status_code': 403, 'error': 'saving notes to the vault is switched off (LEXFLOW_AGENT_NOTES)'})
+        root = os.environ.get('LEXFLOW_VAULT_DIR', '').strip()
+        if not root or not os.path.isdir(root):
+            return wrap_untrusted_data({'status_code': 409, 'error': 'vault is not configured (LEXFLOW_VAULT_DIR)'})
+        root = os.path.realpath(root)
+        rel_dir = (os.environ.get('LEXFLOW_AGENT_NOTES_REL') or '_Inbox/Elisa').strip().strip('/')
+        folder = os.path.realpath(os.path.join(root, rel_dir))
+        if not folder.startswith(root + os.sep) or any(p.startswith('.') for p in rel_dir.split('/')):
+            return wrap_untrusted_data({'status_code': 400, 'error': 'invalid notes folder'})
+        os.makedirs(folder, exist_ok=True)
+        slug = _re.sub(r'[^A-Za-z0-9]+', '-', title).strip('-')[:60] or 'Note'
+        today = _date.today().isoformat()
+        text = body.replace('\r\n', '\n').strip()
+        text = _re.sub(r'\A---\n.*?\n---\n?', '', text, flags=_re.S).strip()      # no forged frontmatter from model/user text
+        text = _re.sub(r'\n+## Links\b.*\Z', '', text, flags=_re.S).rstrip()          # we add our own Links block
+        fm = ('---\ntags: [elisa, note]\nproject: LexFlow\nhome: 01-Projects/LexFlow\nsource: elisa\n'
+              f'created: {_dt.utcnow().strftime("%Y-%m-%dT%H:%MZ")}\n' + (f'matter: "{str(matter)[:80]}"\n' if matter else '') + '---\n')
+        doc = (fm + f'# {title}\n\n' + text + '\n\n## Links\n- Parent: [[LexFlow]]\n- Related: [[Elisa-Implementation-2026-10-29]]\n')
+        n = 0
+        while True:
+            name = f'{slug}-{today}' + (f'-{n}' if n else '') + '.md'
+            path = os.path.join(folder, name)
+            try:
+                with open(path, 'x', encoding='utf-8') as fh:       # 'x' = fail if it exists: never overwrite
+                    fh.write(doc)
+                break
+            except FileExistsError:
+                n += 1
+                if n > 50:
+                    return wrap_untrusted_data({'status_code': 409, 'error': 'too many notes with this title'})
+        rel = f'{rel_dir}/{name}'
+        return wrap_untrusted_data({'status_code': 200, 'body': {'saved': True, 'path_rel': rel, 'chars': len(doc)}})
+
     def create_calendar_event(self, **args: Any) -> Dict[str, Any]:
         return self._call('POST', '/api/calendar', json=args, extra_headers={'X-Agent-Name': 'lexflow-agent'})
 
@@ -372,6 +415,8 @@ class AgentTools:
             return self.create_task(**args)
         if tool == 'create_calendar_event':
             return self.create_calendar_event(**args)
+        if tool == 'save_note':
+            return self.save_note(**args)
         if tool == 'draft_notification':
             return self.draft_notification(**args)
         raise ValueError(f'Unknown tool: {tool}')

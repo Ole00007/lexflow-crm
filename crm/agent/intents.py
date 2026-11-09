@@ -260,3 +260,29 @@ def draft_profile(goal: str) -> str:
 def draft_assistant(goal: str) -> str:
     m = re.search(r"\b(?:assistant|assistente|PA)\s*[:=]\s*([A-Za-zÀ-ÿ'\- ]{2,40}?)(?=[,.;]|$|\s+(?:for|per|about|su)\b)", goal or '')
     return m.group(1).strip() if m else ''
+
+
+_SAVE_NOTE_RE = re.compile(r"\b(?:save|write|store|put|add|salva|scrivi|metti)\b.*\b(?:obsidian|vault)\b|\b(?:obsidian|vault)\b.*\b(?:save|write|store|salva|scrivi)\b|\b(?:save|salva)\b\s+(?:this|it|that|the draft|the note|questo|la bozza)\b.*\b(?:note|nota)\b", re.I)
+
+
+def is_save_note(goal: str) -> bool:
+    return bool(_SAVE_NOTE_RE.search(goal or ''))
+
+
+def note_title(goal: str) -> str:
+    m = re.search(r"\b(?:called|titled|named|intitolata|chiamata|title)\s*[:=]?\s*[\"“']?([^\"”'\n:]{3,100}?)[\"”']?\s*(?:[:\n]|$)", goal or '', re.I)
+    return m.group(1).strip() if m else ''
+
+
+def note_inline_text(goal: str) -> str:
+    """Text written after a colon: 'save note in Obsidian: <text>'. A colon that only introduces a title
+    ('... titled: Hearing update') is NOT note text; then the note body is Elisa's previous answer."""
+    g = goal or ''
+    if ':' not in g:
+        return ''
+    head, tail = g.split(':', 1)
+    if re.search(r"\b(?:called|titled|named|title|intitolata|chiamata)\s*$", head.strip(), re.I):
+        # 'titled: <title>: <text>' -> text after the second colon; otherwise no inline text
+        tail = tail.split(':', 1)[1] if ':' in tail else ''
+    tail = tail.strip()
+    return tail if len(tail) >= 8 else ''
