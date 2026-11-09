@@ -49,3 +49,12 @@ def test_chat_phrasing_selects_profile_and_assistant():
     assert intents.draft_profile('draft update for matter X profile: executive') == 'executive'
     assert intents.draft_profile('draft client update for matter X') == ''
     assert intents.draft_assistant('draft update for matter X assistant: Maria Rossi') == 'Maria Rossi'
+
+
+def test_banner_deduped_once_on_top():
+    from crm.agent.tools import _dedupe_banner
+    out = _dedupe_banner("DRAFT — for lawyer review and signature before sending\n\nSubject: x\n\nbody\n\n[Draft — for lawyer review and signature before sending]")
+    assert out.lower().count('for lawyer review') == 1 and out.startswith('DRAFT')
+    assert _dedupe_banner('Subject: y\n\nbody') == 'Subject: y\n\nbody'  # no banner: left alone
+    ok = "DRAFT — for lawyer review and signature before sending\n\nSubject: z"
+    assert _dedupe_banner(ok) == ok

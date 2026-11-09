@@ -304,6 +304,7 @@ class AgentTools:
                 ai = True
             except llm.LLMError:
                 pass
+        text = _dedupe_banner(text)
         return wrap_untrusted_data({'found': True, 'subject': d['subject'], 'draft': text[:(9000 if kind == 'strategy' else 3300)], 'ai': ai, 'profile': prof['id'], 'model': (llm.last_info.get('model') if ai else None), 'model_failures': list(llm.last_info.get('failed') or [])})
 
     def list_tasks(self, *, query: str = '', status: str = '', limit: int = 15) -> Dict[str, Any]:
@@ -377,3 +378,17 @@ class AgentTools:
 
     def execute(self, tool: str, args: Dict[str, Any]) -> Dict[str, Any]:
         return self.call(tool, args)
+
+
+def _dedupe_banner(text: str) -> str:
+    """Keep the 'DRAFT — for lawyer review' banner once, on top (models sometimes repeat or append it)."""
+    import re as _re
+    pat = _re.compile(r'^\s*\[?\s*draft\s*[—-]\s*for lawyer review[^\n]*$', _re.I)
+    lines = text.splitlines()
+    banners = [l for l in lines if pat.match(l)]
+    if len(banners) <= 1 and (not banners or pat.match(lines[0])):
+        return text
+    kept = [l for l in lines if not pat.match(l)]
+    while kept and not kept[-1].strip():
+        kept.pop()
+    return (banners[0].strip().strip('[]') if banners else 'DRAFT — for lawyer review and signature before sending') + '\n\n' + '\n'.join(kept).lstrip('\n')
