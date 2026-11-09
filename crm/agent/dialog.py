@@ -116,7 +116,7 @@ def pending_from_reply(goal: str, reply: str) -> Optional[Dict[str, str]]:
     return None
 
 
-def last_assistant_text(raw: Any, limit: int = 6000) -> str:
+def last_assistant_text(raw: Any, limit: int = 20000) -> str:
     """Latest assistant message from the client-sent history, with a larger cap than the model-context cleaner."""
     if not isinstance(raw, list):
         return ''

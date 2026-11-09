@@ -122,7 +122,7 @@ def validate_tool_call(tool: str, args: Dict[str, Any]) -> Dict[str, Any]:
             else:
                 cleaned[key] = str(args[key]).strip().lower() in ('1', 'true', 'yes', 'on')
         else:
-            cleaned[key] = _require_str(args, key, 6000 if key == 'body' else 2000 if key == 'description' else 500 if key == 'reason' else 255)
+            cleaned[key] = _require_str(args, key, 20000 if key == 'body' else 2000 if key == 'description' else 500 if key == 'reason' else 255)
     if tool == 'update_task_status':
         status = cleaned['status'].strip().lower()
         if status not in ('pending', 'in_progress', 'done', 'blocked', 'waiting_docs', 'review', 'closed', 'open'):

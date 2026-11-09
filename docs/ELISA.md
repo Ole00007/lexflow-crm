@@ -18,7 +18,7 @@ Kinds: `client_update`, `document_request`, `deadline_reminder` (client-facing),
 
 ## Notes to Obsidian (tool `save_note`)
 - Say "save this as a note in Obsidian" (saves Elisa's previous answer), "save note in Obsidian: <text>", optionally "titled: <title>".
-- **No confirmation step** (owner decision, 2026-11-09) — so the guards are hard: superadmin only; off unless `LEXFLOW_AGENT_NOTES=1`; needs `LEXFLOW_VAULT_DIR`; writes ONLY into `_Inbox/Elisa/` (`LEXFLOW_AGENT_NOTES_REL` to change the folder, never outside the vault, no dot-folders); creates a new file each time and never overwrites; strips any frontmatter/`## Links` in the text and adds its own (`tags, project, home, source: elisa, created`, `## Links` with [[LexFlow]]); body max 6000 chars. `memory-curator` later moves the note from the inbox to its `home:` folder (vault rule).
+- **No confirmation step** (owner decision, 2026-11-09) — so the guards are hard: superadmin only; off unless `LEXFLOW_AGENT_NOTES=1`; needs `LEXFLOW_VAULT_DIR`; writes ONLY into `_Inbox/Elisa/` (`LEXFLOW_AGENT_NOTES_REL` to change the folder, never outside the vault, no dot-folders); creates a new file each time and never overwrites; strips any frontmatter/`## Links` in the text and adds its own (`tags, project, home, source: elisa, created`, `## Links` with [[LexFlow]]); body max 20000 chars (longer text is refused, never silently cut). `memory-curator` later moves the note from the inbox to its `home:` folder (vault rule).
 - Obsidian only. Nothing is sent to Hindsight by Elisa (the vault→Hindsight sync is a separate, existing process).
 - Revoke: unset `LEXFLOW_AGENT_NOTES`.
 

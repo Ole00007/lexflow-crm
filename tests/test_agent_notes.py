@@ -70,3 +70,12 @@ def test_forged_frontmatter_and_path_title_stay_inside_inbox(monkeypatch):
         assert 'home: evil' not in fm and 'home: 01-Projects/LexFlow' in fm
     assert not (vault.parent / 'etc').exists()
     assert all(p.resolve().parent == (vault / '_Inbox' / 'Elisa').resolve() for p in _notes(st))
+
+
+def test_long_note_is_saved_in_full(monkeypatch):
+    st = build_state(); os.environ['AGENT_ENABLED'] = '1'; monkeypatch.setenv('LEXFLOW_AGENT_NOTES', '1')
+    long = 'Fact line number {}.\n'
+    body = 'DRAFT\n\n' + ''.join(long.format(i) for i in range(600))      # ~12 KB
+    s, d = _ask(st, 'super', 'save this as a note in Obsidian titled: Long one', [{'role': 'assistant', 'content': body}])
+    t = _notes(st)[0].read_text()
+    assert 'Fact line number 599.' in t, 'end of a long note was cut off'
