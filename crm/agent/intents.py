@@ -20,7 +20,7 @@ _EVENT_RE = re.compile(
     r"metti in agenda|aggiungi in agenda|aggiungi (?:all'|al )?(?:agenda|calendario)|fissa|prenota|crea (?:un )?(?:evento|udienza|appuntamento|riunione))\b",
     re.I,
 )
-_MATTER_RE = re.compile(r"\b(?:matter|case|pratica|caso|fascicolo)\s+[\"“']?(?P<m>[^\"”']+?)[\"”']?(?=\s+(?:due|by|on|at|entro|before|priority|with|il|alle)\b|[.,;]|$)", re.I)
+_MATTER_RE = re.compile(r"\b(?:matter|case|pratica|caso|fascicolo)\s+[\"“']?(?P<m>[^\"”']+?)[\"”']?(?=\s+(?:due|by|on|at|entro|before|priority|with|il|alle|profile|assistant|assistente)\b|[.,;]|$)", re.I)
 _STOP_RE = re.compile(r"\s+(?:for|on|in|per|due|by|entro|before|at|alle|il|su)\b.*$", re.I)
 
 
@@ -234,3 +234,29 @@ def draft_kind(goal: str) -> str:
 
 def draft_language(goal: str) -> str:
     return 'it' if _IT_MARK.search(goal or '') else 'en'
+
+
+_PROFILE_WORDS = {
+    'executive': ('executive', 'busy', 'dirigente', 'manager'),
+    'anxious': ('anxious', 'worried', 'nervous', 'ansios', 'preoccupat'),
+    'analytical': ('analytical', 'detail', 'dettagliat', 'analitic'),
+    'low_literacy': ('plain language', 'simple words', 'semplice', 'non-lawyer', 'linguaggio semplice'),
+    'hostile': ('hostile', 'difficult client', 'adversarial', 'ostile', 'conflittual'),
+}
+
+
+def draft_profile(goal: str) -> str:
+    """Explicit 'profile: x' wins; otherwise keyword hints. '' = default profile."""
+    g = (goal or '').lower()
+    m = re.search(r"\bprofile\s*[:=]\s*([a-z_]{3,32})", g)
+    if m:
+        return m.group(1)
+    for pid, words in _PROFILE_WORDS.items():
+        if any(w in g for w in words):
+            return pid
+    return ''
+
+
+def draft_assistant(goal: str) -> str:
+    m = re.search(r"\b(?:assistant|assistente|PA)\s*[:=]\s*([A-Za-zÀ-ÿ'\- ]{2,40}?)(?=[,.;]|$|\s+(?:for|per|about|su)\b)", goal or '')
+    return m.group(1).strip() if m else ''

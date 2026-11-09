@@ -38,7 +38,7 @@ TOOL_SPECS = {
     'list_documents': ToolSpec('list_documents', False, (), ('query', 'caseid')),
     'read_document': ToolSpec('read_document', False, ('query',), ('caseid', 'max_chars')),
     'summarize_document': ToolSpec('summarize_document', False, ('query',), ('caseid',)),
-    'draft_document': ToolSpec('draft_document', False, ('kind', 'caseid'), ('language', 'note')),
+    'draft_document': ToolSpec('draft_document', False, ('kind', 'caseid'), ('language', 'note', 'profile', 'assistant')),
     'list_tasks': ToolSpec('list_tasks', False, (), ('query', 'status', 'limit')),
     'create_task': ToolSpec('create_task', True, ('title', 'caseid'), ('description', 'duedate', 'startdate', 'priority', 'userid')),
     'create_calendar_event': ToolSpec('create_calendar_event', True, ('title', 'start_datetime'), ('end_datetime', 'caseid', 'event_type', 'location', 'description')),
@@ -135,6 +135,11 @@ def validate_tool_call(tool: str, args: Dict[str, Any]) -> Dict[str, Any]:
         if cleaned.get('language', 'en') not in ('it', 'en'):
             raise AgentGuardError('language must be it or en')
         cleaned.setdefault('language', 'en')
+        if 'profile' in cleaned:
+            from . import profiles
+            cleaned['profile'] = cleaned['profile'].strip().lower()
+            if cleaned['profile'] not in profiles.ids():
+                raise AgentGuardError('profile is not allowed')
     if tool == 'create_task':
         for k in ('duedate', 'startdate'):
             if k in cleaned:

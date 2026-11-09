@@ -260,8 +260,11 @@ class AgentTools:
                 out['ai_note'] = 'Model summary unavailable (' + str(e)[:60] + '); showing the extractive summary only.'
         return wrap_untrusted_data(out)
 
-    def draft_document(self, *, kind: str, caseid: int, language: str = 'en', note: str = '') -> Dict[str, Any]:
+    def draft_document(self, *, kind: str, caseid: int, language: str = 'en', note: str = '', profile: str = '', assistant: str = '') -> Dict[str, Any]:
         from .drafts import build_draft
+        from . import profiles as _pf
+        prof = _pf.get(profile)
+        asst = {'name': assistant.strip()[:60]} if assistant and assistant.strip() else None
         cases = self._call('GET', '/api/cases/', raw=True)
         matter = next((c for c in (cases if isinstance(cases, list) else []) if int(c.get('id') or -1) == int(caseid)), None)
         if not matter:
@@ -271,6 +274,7 @@ class AgentTools:
         events = [e for e in (events if isinstance(events, list) else []) if str(e.get('start_datetime') or '') >= date.today().isoformat()]
         events.sort(key=lambda e: str(e.get('start_datetime') or ''))
         d = build_draft(kind, language, matter, tasks, events, note)
+        d['text'] = _pf.wrap_template(d['text'], prof, language, asst) if kind != 'strategy' else d['text']
         text, ai = d['text'], False
         from . import llm
         if llm.enabled():  # model polishes the template; any failure keeps the template draft
@@ -294,13 +298,13 @@ class AgentTools:
                             budget -= len(chunk)
                     if parts:
                         baseline = '\n\n'.join(parts) + '\n\n' + baseline
-                polished = llm.polish_draft(kind, language, baseline, facts, note)
+                polished = llm.polish_draft(kind, language, baseline, facts, note, _pf.prompt_block(prof, asst))
                 first = d['text'].splitlines()[0] if d['text'].lstrip().upper().startswith('DRAFT') else ''
                 text = polished if (not first or polished.lstrip().upper().startswith('DRAFT')) else first + '\n\n' + polished
                 ai = True
             except llm.LLMError:
                 pass
-        return wrap_untrusted_data({'found': True, 'subject': d['subject'], 'draft': text[:(9000 if kind == 'strategy' else 3300)], 'ai': ai})
+        return wrap_untrusted_data({'found': True, 'subject': d['subject'], 'draft': text[:(9000 if kind == 'strategy' else 3300)], 'ai': ai, 'profile': prof['id'], 'model': (llm.last_info.get('model') if ai else None), 'model_failures': list(llm.last_info.get('failed') or [])})
 
     def list_tasks(self, *, query: str = '', status: str = '', limit: int = 15) -> Dict[str, Any]:
         rows = self._call('GET', '/api/tasks/', raw=True)

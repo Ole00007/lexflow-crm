@@ -176,7 +176,9 @@ class RuleBrain(Brain):
                 return {'final': f"Which matter? I could not match '{hint}'."}
             if intents.is_draft(goal):
                 return {'tool': 'draft_document', 'args': {'kind': intents.draft_kind(goal), 'caseid': match['id'],
-                                                           'language': intents.draft_language(goal)}}
+                                                           'language': intents.draft_language(goal),
+                                                           **({'profile': intents.draft_profile(goal)} if intents.draft_profile(goal) else {}),
+                                                           **({'assistant': intents.draft_assistant(goal)} if intents.draft_assistant(goal) else {})}}
             return {'tool': 'list_documents', 'args': {'caseid': match['id']}}
         if last_tool is not None:
             return None
