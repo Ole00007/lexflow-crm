@@ -5,7 +5,7 @@ import os, sys
 from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO)); sys.path.insert(0, str(REPO / 'tests'))
-from test_agent import build_state  # noqa: E402
+from test_agent import build_state, _restore_env  # noqa: E402,F401  (restores env + DB uri after each test)
 from crm.agent import intents  # noqa: E402
 
 HIST = [{'role': 'assistant', 'content': 'DRAFT\n\nSubject: Update\n\nThe hearing moved to 12 March.'}]
