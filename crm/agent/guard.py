@@ -180,18 +180,19 @@ def summarize_data(value: Any, limit: int = 500) -> str:
     return text
 
 
-def wrap_untrusted_data(value: Any) -> Dict[str, Any]:
+def wrap_untrusted_data(value: Any, limit: int = 0) -> Dict[str, Any]:
+    cap = limit if limit and limit > MAX_TOOL_RESULT_BYTES else MAX_TOOL_RESULT_BYTES
     try:
         text = json.dumps(redact_sensitive(value), ensure_ascii=False, default=str, sort_keys=True)
     except Exception:
         text = str(value)
-    if len(text) <= MAX_TOOL_RESULT_BYTES:
+    if len(text) <= cap:
         return {'untrusted_data': redact_sensitive(value)}
     return {
         'untrusted_data': {
             'truncated': True,
             'bytes': len(text),
-            'preview': text[:MAX_TOOL_RESULT_BYTES],
+            'preview': text[:cap],
         }
     }
 

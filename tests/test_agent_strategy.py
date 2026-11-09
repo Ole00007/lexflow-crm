@@ -54,3 +54,11 @@ def test_strategy_token_budget_is_generous_and_configurable(monkeypatch):
     monkeypatch.setattr(llm, 'complete', lambda s, u, max_tokens=0: seen.update(t=max_tokens) or 'ok')
     llm.polish_draft('strategy', 'en', 'b', {})
     assert seen['t'] == 8000
+
+
+def test_large_strategy_result_is_not_truncated_but_default_cap_still_applies():
+    big = {'found': True, 'draft': 'x' * 9000}
+    assert 'truncated' in guard.wrap_untrusted_data(big)['untrusted_data']            # default cap unchanged
+    assert guard.wrap_untrusted_data(big, limit=20000)['untrusted_data'].get('found') is True
+    huge = {'found': True, 'draft': 'x' * 30000}
+    assert guard.wrap_untrusted_data(huge, limit=20000)['untrusted_data'].get('truncated') is True

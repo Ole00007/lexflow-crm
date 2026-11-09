@@ -305,7 +305,7 @@ class AgentTools:
             except llm.LLMError:
                 pass
         text = _dedupe_banner(text)
-        return wrap_untrusted_data({'found': True, 'subject': d['subject'], 'draft': text[:(9000 if kind == 'strategy' else 3300)], 'ai': ai, 'profile': prof['id'], 'model': (llm.last_info.get('model') if ai else None), 'model_failures': list(llm.last_info.get('failed') or [])})
+        return wrap_untrusted_data({'found': True, 'subject': d['subject'], 'draft': text[:(9000 if kind == 'strategy' else 3300)], 'ai': ai, 'profile': prof['id'], 'model': (llm.last_info.get('model') if ai else None), 'model_failures': list(llm.last_info.get('failed') or [])}, limit=(20000 if kind == 'strategy' else 0))
 
     def list_tasks(self, *, query: str = '', status: str = '', limit: int = 15) -> Dict[str, Any]:
         rows = self._call('GET', '/api/tasks/', raw=True)
