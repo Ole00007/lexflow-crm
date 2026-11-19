@@ -2,7 +2,7 @@
   "project": "LexFlow MVP",
   "file_purpose": "Agentic master tracking file — machine-readable for Hermes agents (Operator-Installer, backend-dev, frontend-dev, LexFlow Head Admin). Designed to mirror Kanban structure for direct rendering inside the CRM UI (next to /kanban).",
   "schema_version": "1.0",
-  "last_updated": "2026-11-18",
+  "last_updated": "2026-11-19",
   "gantt_dates": {
     "pass": "T-028 2026-11-03",
     "purpose": "Real start_date/due_date per task node, so /gantt and the seeded task rows stop deriving dates from the roadmap column.",
@@ -108,19 +108,23 @@
     }
   ],
   "last_status_run": {
-    "date": "2026-11-18",
+    "date": "2026-11-19",
     "by": "operator-installer (daily LexFlow status cron cda5f6d4a18a)",
     "evidence_used": [
-      "GIT (canonical worktree /Users/olesiarasing/projects/lexflow/lexflow-crm-wt-merge, branch lexflow_hermes_v1): HEAD 1d57f83 (2026-11-17 09:11, yesterday's status commit) and `git log --all --since=2026-11-17T00:00:00` returned EXACTLY ONE commit - that status commit itself. ZERO engineering commits on ANY of the 30 worktrees/branches in the 24h window. Working tree clean. lexflow_hermes_v1 is 35 commits ahead of origin/lexflow_hermes_v1 (upstream now legacy-recovered/lexflow_hermes_v1, ahead 115) - the +1 vs yesterday is this tracker's own docs commit. Nothing to promote: no new code, no deploy from our side.",
-      "PROD (probe 2026-11-18 09:26-09:29 CET): https://web-production-031a6.up.railway.app/ -> 200 text/html; /health -> 200 {\"database_url_set\":true,\"db\":\"ok\",\"environment\":\"production\",\"python\":\"3.11.8\",\"status\":\"ok\"}; /kanban -> 200; /tasks -> 200; /login?ws=lexflow -> 200. Headers: server railway-hikari, NO x-railway-fallback, CSP+HSTS+X-Content-Type-Options+X-Frame-Options present. STABLE - same state as the 2026-11-17 recovery, no regression. /gantt, /graph, /api/public/intake -> 404, unchanged: the live build still predates the local-only work (T-021/T-022/T-027 stay local_verified; deployed commit still not readable from outside -> P0-PROD-IDENTITY-UNCONFIRMED-2026-11-06 open).",
-      "KANBAN (~/.hermes/kanban.db, read 2026-11-18 09:31 CET): 127 cards - 95 done / 26 blocked / 5 todo / 1 scheduled. ZERO cards created, started or completed since the 2026-11-17 09:11 run (only t_9f758266 closed and t_9548af59 + t_9b6bcaef created BY that run are in the window). No LexFlow engineering card moved in 24h.",
-      "VAULT: 2026-11-17 daily note carries the full 11-17 status section; no 2026-11-18 note existed before this run (created). No new vault evidence about LexFlow between the two runs.",
-      "VALIDATOR: `python3 docs/tools/validate_roadmap.py` -> exit 1, 1 violation: [C] two frozen legacy copies of the tracker under /Users/olesiarasing/Desktop/projects/Products & Services/LEGAL/LEXFLOW Production/ (+ .../lexflow-crm/docs/). These are the frozen ~/Desktop legacy tree (AGENT_RULES §8, TCC-protected, read-only, never a working location). NOT created by this run, NOT removable without Ole's go - reported, not papered over. Checks A (report_rule), B (card<->roadmap) and D (freshness) all passed."
+      "GIT (canonical worktree /Users/olesiarasing/projects/lexflow/lexflow-crm-wt-merge, branch lexflow_hermes_v1): HEAD still 1fca808 (2026-11-18 09:34, yesterday's status commit), working tree clean, lexflow_hermes_v1 = 36 commits ahead of origin/ddec0aa. BUT `git log --all --since=2026-11-18T09:30` is no longer empty: 26 commits landed on integration/mindmap-demo (HEAD 75569c5, 2026-11-19 01:05) via feat/mindmap-ui, feat/mindmap-drafts-server and integration/elisa-hardening-merge — the Mindmap + Elisa-hardening build session (provenance fields + traceability filters, agent_drafts/agent_policies/agent_delegations draft sandbox with atomic accept/reject + kill switch, Mindmap note stream + draft tray UI, kill-switch read endpoint, UTC ISO timestamps, portable task-date heal). Zero of those commits are on lexflow_hermes_v1 and nothing was deployed from them.",
+      "PROD (probe 2026-11-19 10:58-10:59 CET): https://web-production-031a6.up.railway.app/ -> 200 text/html; /health -> 200 {\"database_url_set\":true,\"db\":\"ok\",\"environment\":\"production\",\"python\":\"3.11.8\",\"status\":\"ok\"}; /login -> 200; /kanban -> 200. Headers: server railway-hikari, x-railway-edge cdg1, NO x-railway-fallback, CSP + HSTS present -> stable day 3 of the recovery, no regression. /gantt, /graph, /mindmap, /api/public/intake -> 404, unchanged: the live build still predates all local work, so T-021/T-022/T-027 stay local_verified and T-032 is local_verified too. P0-PROD-IDENTITY-UNCONFIRMED-2026-11-06 stays open (deployed commit still not readable from outside).",
+      "KANBAN (~/.hermes/kanban.db, read 2026-11-19 10:59 CET): 127 cards - 95 done / 26 blocked / 5 todo / 1 scheduled. ZERO cards created, started or completed between the 2026-11-18 09:34 run and this one. The board therefore did NOT track the 11-18/11-19 Mindmap build at all - no card existed for it (checked by title across 'mindmap', 'draft', 'elisa', 'demo', 'review gate'). That is the §10.3 gap closed this run by card t_ff0f9f9a.",
+      "VAULT: ~/Obsidian/05-Daily/2026-11-18.md carries the evening build section (A1 Elisa hardening, B1 provenance + draft-sandbox server, B2 UI, 89 tests green on integration/mindmap-demo @ 084e6d4, demo Tue 2026-11-24 on Ole's localhost :5057, review gate Monday 16:00) plus the late addendum (backup branch pushed). ~/Obsidian/05-Daily/2026-11-19.md exists, written 10:58 by the separate lexflow-morning-plan run - not this job.",
+      "BACKUP BRANCH VERIFIED REMOTELY: `git ls-remote origin refs/heads/backup/*` -> backup/mindmap-demo-2026-11-18 = 75569c5 (same commit as integration/mindmap-demo). The local ref is merely not fetched; the backup claim in the vault is true.",
+      "LOCAL DEMO SERVER: http://127.0.0.1:5057/ -> 200 at 10:59 CET, so the :5057 demo surface the 11-24 demo depends on is currently up.",
+      "VALIDATOR: `python3 docs/tools/validate_roadmap.py` -> exit 1, 1 violation: [C] two frozen legacy copies of the tracker under /Users/olesiarasing/Desktop/projects/Products & Services/LEGAL/LEXFLOW Production/ (+ .../lexflow-crm/docs/). Frozen ~/Desktop legacy tree (AGENT_RULES §8, TCC-protected, read-only, never a working location). Pre-existing, NOT created by this run, NOT removable without Ole's go - reported, not papered over. Checks A (report_rule), B (card<->roadmap) and D (freshness) passed after this run's edits."
     ],
-    "moved_today": "nothing moved. 0 column flips: no commit, no deploy, no card transition, prod unchanged (still 200 on the recovery state, still 404 on the local-only routes). Columns left exactly as the 2026-11-17 evidence supports.",
-    "cards_created": [],
+    "moved_today": "One real movement, off the deploy branch: the Mindmap/Elisa-hardening build (26 commits, integration/mindmap-demo @ 75569c5, 89 tests per the vault, backup branch verified on origin) - recorded as NEW node T-032 in column local_verified with deploy_status local. No node was promoted to deployed: prod /mindmap is 404, nothing was pushed. No other column flipped - the 11 local_verified nodes stay where the deploy gate holds them.",
+    "cards_created": [
+      "t_ff0f9f9a"
+    ],
     "cards_closed": [],
-    "note": "Second consecutive quiet day on the LexFlow side, but GREEN-quiet: prod stayed up (day 2 after the 12-day edge-404 outage) and the board did not drift. The whole project is still gated on Ole, not on engineering velocity: t_9548af59 (DEPLOY GATE - push of 35 local commits, 11 local_verified nodes behind it), plus t_aa43a4c0 (Railway SECRET_KEY/JWT_SECRET_KEY), t_da4552e5 (Resend verified domain/SMTP), t_9b6bcaef (T-005 WhatsApp scope), t_4ae8b7e1 (feature-flag vars), t_a885fb80 (Admy Railway token). Card t_9548af59's title still says '34 commits ahead' - actual is 35; not renamed (no value in churning a blocked card), noted here instead. No new Kanban cards created: every unfinished node already owns exactly one open card or is covered by the consolidated deploy gate (§9/§10.3 dedupe held)."
+    "note": "The picture changed materially vs the two quiet days: engineering velocity is back, but entirely OFF the deploy branch. Board and tracker both missed it - so today's job is representational, not promotional: T-032 added (local_verified, preview :5057) and card t_ff0f9f9a created for the Monday 11-23 16:00 review gate + Tuesday 11-24 :5057 demo + the merge-into-lexflow_hermes_v1 recommendation for Ole (assigned admy_ceo; it must NOT push - the deploy gate t_9548af59 remains the only route to prod and still needs Ole's explicit go). Bookkeeping gap closed: previous_status_runs had no entries for 2026-11-13, 2026-11-17 or 2026-11-18 even though their status commits exist (6a4c49f, 1d57f83, 1fca808) - all three are now recorded. Still Ole-gated: t_9548af59 (deploy gate, now 36 local commits), t_aa43a4c0 (Railway SECRET_KEY/JWT_SECRET_KEY), t_da4552e5 (Resend domain/SMTP), t_9b6bcaef (T-005 WhatsApp scope), t_4ae8b7e1 (feature-flag vars)."
   },
   "kanban_card_map": {
     "T-002": "t_a5f4dd68",
@@ -150,7 +154,8 @@
     "T-026": "t_76894c79",
     "T-027": "t_62ab8ba0",
     "T-028": "t_f3890cf5",
-    "T-029": "t_8115f68b"
+    "T-029": "t_8115f68b",
+    "T-032": "t_ff0f9f9a"
   },
   "report_rule": "Every status update MUST include deploy_status: 'local' (with local_preview_url) or 'deployed' (with prod_url + commit_hash). Never report done without one of these two.",
   "process_rules": {
@@ -819,6 +824,27 @@
       "tenant_scope": [
         "ws7"
       ]
+    },
+    {
+      "id": "T-032",
+      "title": "Mindmap view + agent draft sandbox (notes provenance, draft tray, kill switch)",
+      "column": "local_verified",
+      "assigned_agent": "backend_dev",
+      "deploy_status": "local",
+      "local_preview_url": "http://127.0.0.1:5057/mindmap (branch integration/mindmap-demo @ 75569c5, backup/mindmap-demo-2026-11-18 on origin)",
+      "tenant_scope": [
+        "ws7",
+        "ws9",
+        "ws10"
+      ],
+      "priority": "P2",
+      "depends_on": [
+        "T-021",
+        "T-027"
+      ],
+      "notes": "Built 2026-11-18 evening -> 2026-11-19 01:05 (26 commits, integration/mindmap-demo @ 75569c5): A1 Elisa hardening (68 tests), B1 notes.source/source_ref provenance + traceability filters (source/author/date/q) + tenant-checked workspace targets, B1 server agent_drafts/agent_policies/agent_delegations with atomic accept/reject, promotion to notes (source='agent') and kill switch, B2 UI Mindmap note stream + draft tray + author/source chips + 390px responsive, kill-switch read endpoint + superadmin toggle, UTC-marked ISO timestamps, portable task-date heal. Vault reports 89 tests green + golden smoke PASS; local :5057 demo up (probe 2026-11-19 10:59 CET -> 200). NOTHING pushed, NOTHING deployed: prod /mindmap = 404. Review gate Mon 2026-11-23 16:00, demo Tue 2026-11-24 on Ole's localhost :5057 (card t_ff0f9f9a, admy_ceo). Registered 2026-11-19 by the daily status run after the build went untracked by both board and tracker.",
+      "start_date": "2026-11-18",
+      "due_date": "2026-11-24"
     }
   ],
   "reflection_rules": [
@@ -1045,6 +1071,24 @@
       "owner": "operator-installer (daily LexFlow status cron cda5f6d4a18a)",
       "validator_exit": null,
       "summary": "DID NOT RUN — no daily-status evidence for 2026-11-16: no commit on any branch, no roadmap edit (mtime stayed 2026-11-14 09:17), no last_status_run/previous_status_runs entry. The 2026-11-16 daily note is about the Hermes fleet 'No model providers' incident and stability repair (smoothy_op_dir) plus frontend-developer notes — agent-stack work, not the LexFlow status run."
+    },
+    {
+      "date": "2026-11-13",
+      "owner": "operator-installer (daily LexFlow status cron cda5f6d4a18a)",
+      "validator_exit": null,
+      "summary": "Bookkeeping omission closed 2026-11-19: the run DID happen - commit 6a4c49f 'docs(roadmap): daily status 2026-11-13' exists on lexflow_hermes_v1 - but no entry was appended to previous_status_runs. See that commit for the evidence; prod was still on the Railway edge-404 at the time."
+    },
+    {
+      "date": "2026-11-17",
+      "owner": "operator-installer (daily LexFlow status cron cda5f6d4a18a)",
+      "validator_exit": 1,
+      "summary": "Bookkeeping omission closed 2026-11-19: run commit 1d57f83 recorded prod back at 200 (no x-railway-fallback) after 12 days of edge-404, P0 regression RESOLVED, the 11-14/15/16 gaps recorded, and 0 column changes. Its own entry was written into last_status_run only, never appended here."
+    },
+    {
+      "date": "2026-11-18",
+      "owner": "operator-installer (daily LexFlow status cron cda5f6d4a18a)",
+      "validator_exit": 1,
+      "summary": "Bookkeeping omission closed 2026-11-19: run commit 1fca808 reported 0 commits/0 card moves in the 24h window, prod stable day 2 (all 200), 0 column flips, validator 1 known [C] frozen ~/Desktop legacy copies. NOTE: that window ended at 09:34 and the Mindmap/Elisa build started the same evening - the 'quiet day' was real for the window measured, not for the day as a whole."
     }
   ]
 }
