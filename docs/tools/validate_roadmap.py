@@ -26,7 +26,11 @@ ALLOWED = {
     "in_progress":          {"running", "ready"},
     "blocked":              {"blocked", "todo", "ready"},
     "awaiting_confirmation": {"blocked", "todo", "ready"},
-    "local_verified":       {"ready", "todo", "done", "blocked"},
+    # "running" is allowed for local_verified: the node is delivered and verified
+    # locally, and the card it maps to is typically the in-flight review / deploy
+    # gate for it (e.g. T-032 -> its Mon review-gate card). A running gate card does
+    # not contradict a locally-verified deliverable.
+    "local_verified":      {"ready", "todo", "done", "blocked", "running"},
     "deployed":             {"done"},
     "done":                 {"done", "archived"},
 }
