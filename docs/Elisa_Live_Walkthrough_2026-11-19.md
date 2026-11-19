@@ -43,6 +43,19 @@ is the **lawyer** view. The floating panel overlays the run-history card on `/ag
 3. Never open `/agent` during the client demo; keep it as the operator proof if asked
    "how do you control her?" — audit trail + approvals + kill switch are all there.
 
+## Kill switch, after the fix (verified live)
+
+```
+engage  → {"kill_switch": true}
+chat    → 403 {"error": "The agent is paused for this workspace (kill switch engaged)"}
+release → {"kill_switch": false}
+chat    → 200  2 task(s): Send filing receipt — pending — due 2026-11-21 …
+```
+
+Before the fix the switch only stopped *draft creation*; chat and approvals kept working.
+Fixed in `5f39882` (guard + four routes + JSON 403 handler), covered by
+`tests/test_agent_kill_switch_enforcement.py`. **Not merged into the demo branch yet.**
+
 ## Verification commands used
 
 ```bash
