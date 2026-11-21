@@ -12,11 +12,22 @@ from ..workspace import workspace_filter
 from ..agent import dialog
 from ..agent.brain import HttpLLMBrain, RuleBrain
 from ..agent.router import HybridBrain
-from ..agent.guard import ensure_agent_enabled
+from ..agent.guard import ensure_agent_enabled, ensure_workspace_not_killed
 from ..agent.runner import AgentRunner, AgentRuntimeError
 
 
 agent_bp = Blueprint('agent', __name__)
+
+
+@agent_bp.errorhandler(403)
+def _agent_forbidden(err):
+    """Keep agent 403s machine-readable.
+
+    abort(403) renders Flask's HTML page, which the bubble cannot parse, so a
+    paused workspace showed "Something went wrong." instead of why. The guard's
+    description carries the reason; hand it back as JSON.
+    """
+    return jsonify({'error': getattr(err, 'description', 'Forbidden')}), 403
 
 
 def _current_user():
@@ -71,6 +82,7 @@ def create_run():
     blocked = _require_superadmin(user)
     if blocked:
         return blocked
+    ensure_workspace_not_killed(getattr(user, 'workspace_id', None))
     body = request.get_json(silent=True) or {}
     goal = str(body.get('goal') or '').strip()
     if not goal:
@@ -123,6 +135,7 @@ def approve_action(action_id):
     blocked = _require_superadmin(user)
     if blocked:
         return blocked
+    ensure_workspace_not_killed(getattr(user, 'workspace_id', None))
     runner = AgentRunner(user=user, token=request.headers.get('Authorization') or '', brain=_brain())
     try:
         outcome = runner.resolve_action(action_id, approve=True, actor_user=user)
@@ -206,6 +219,7 @@ def chat():
     blocked = _require_user(user)
     if blocked:
         return blocked
+    ensure_workspace_not_killed(getattr(user, 'workspace_id', None))
     body = request.get_json(silent=True) or {}
     message = str(body.get('message') or '').strip()
     if not message:
@@ -244,6 +258,8 @@ def _resolve(action_id, approve):
     blocked = _require_user(user)
     if blocked:
         return blocked
+    if approve:
+        ensure_workspace_not_killed(getattr(user, 'workspace_id', None))
     runner = AgentRunner(user=user, token=request.headers.get('Authorization') or '', brain=_chat_brain())
     try:
         outcome = runner.resolve_action(action_id, approve=approve, actor_user=user)

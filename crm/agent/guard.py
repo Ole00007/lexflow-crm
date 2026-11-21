@@ -55,6 +55,30 @@ def ensure_agent_enabled() -> None:
         abort(404)
 
 
+KILL_SWITCH_KEY = '__kill_switch__'
+
+
+def kill_switch_engaged(workspace_id) -> bool:
+    """True when the per-workspace kill switch is engaged (agent paused)."""
+    if workspace_id is None:
+        return False
+    from ..models.agent_policy import AgentPolicy
+    row = AgentPolicy.query.filter_by(workspace_id=workspace_id, event_key=KILL_SWITCH_KEY).first()
+    return bool(row and row.enabled)
+
+
+def ensure_workspace_not_killed(workspace_id) -> None:
+    """Hard stop for a paused workspace.
+
+    The switch used to be consulted only when creating drafts, so a lawyer who
+    flipped it could keep chatting with Elisa and keep approving actions — the UI
+    said "paused" while she kept working. Every write-generating agent route now
+    calls this; read-only routes stay open so the operator can still see state.
+    """
+    if kill_switch_engaged(workspace_id):
+        abort(403, description='The agent is paused for this workspace (kill switch engaged)')
+
+
 def redact_sensitive(value: Any) -> Any:
     if isinstance(value, dict):
         out = {}
