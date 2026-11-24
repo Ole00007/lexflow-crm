@@ -371,7 +371,7 @@ def run():
     from alembic.script import ScriptDirectory
     _cfg = _ACfg(); _cfg.set_main_option('script_location', 'migrations')
     heads = ScriptDirectory.from_config(_cfg).get_heads()
-    check('migration: single alembic head == j1e2f3a4b5c6', list(heads) == ['j1e2f3a4b5c6'])
+    check('migration: single alembic head == p8f9a0b1c2d3 (lexflow-latest merge)', list(heads) == ['p8f9a0b1c2d3'])
 
     _probe = (
         "import os,tempfile\n"

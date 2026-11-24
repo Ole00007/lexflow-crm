@@ -33,7 +33,8 @@ app = create_app()
 # integration so the feature is testable before the merge. Must happen BEFORE
 # the first request (register_blueprint is frozen once the app handles one).
 from crm.routes.insights import insights_bp
-app.register_blueprint(insights_bp)
+if 'insights' not in app.blueprints:
+    app.register_blueprint(insights_bp)
 @app.context_processor
 def _insights_ctx():
     return {'insights_enabled': os.environ.get('INSIGHTS_ENABLED', 'false').strip().lower() in ('1', 'true', 'yes', 'on')}
