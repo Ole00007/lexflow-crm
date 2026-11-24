@@ -417,6 +417,49 @@ def mindmap_view():
     except TemplateNotFound:
         return ('<!doctype html><title>Mindmap</title><h1>Mindmap</h1>'
                 '<p>UI not installed yet (templates/mindmap.html).</p>'), 200
+@views_bp.route('/favicon.ico')
+def favicon_ico():
+    """Serve the app favicon (LF monogram) at the conventional /favicon.ico
+    path so browsers stop 404ing on it. Reuses the existing LF mark under
+    static/ (no new brand asset). Served directly (200) with the SVG media type."""
+    from flask import current_app
+    return current_app.send_static_file('favicon.svg')
+
+
+# ── ROI "time-saver & efficiency" calculator (public; PART B) ──────
+@views_bp.route('/roi-calculator')
+def roi_calculator():
+    """Public ROI calculator page (no auth, no data stored, no tracking, no
+    cookies). OFF unless ROI_CALCULATOR_ENABLED is truthy -> 404, mirroring the
+    feature-flag routes above. All math is pure client-side in the static JS
+    module; this route only renders the shell (so it is safe logged-out).
+
+    PART C — `?embed=1` turns the page into an iframe-embeddable widget for the
+    LexFlow marketing site: the page hides the standalone browser chrome,
+    opens a transparent background, and posts its content height to the parent
+    (lf-roi-height) so the embedding site can auto-resize. Framing is gated by
+    the CSP frame-ancestors allowlist (see crm/__init__.py add_security_headers).
+
+    PART D / in-app — a logged-in visitor (JWT header, or the client JS asks
+    for ?app=1 after finding a JWT in localStorage) gets the calculator inside
+    the normal app shell (base.html sidebar) instead of the standalone public
+    page, so the app menu, calculator highlight and Settings gear are present.
+    The public page (no JWT, no ?app=1) and the ?embed=1 widget keep NO menu
+    and NO back button.
+    """
+    if os.environ.get('ROI_CALCULATOR_ENABLED', 'false').strip().lower() not in ('1', 'true', 'yes', 'on'):
+        abort(404)
+    embed = request.args.get('embed') == '1'
+    # in-app mode: the visitor is authenticated, or the page was re-requested
+    # as ?app=1 by the client after it found a JWT in localStorage (the server
+    # cannot see localStorage, so the client helps it). Never in embed mode.
+    # Default view (IT and EN) is the app shell (sidebar + menu); only the
+    # ?embed=1 iframe widget stays standalone with no app chrome.
+    in_app = not embed
+    if in_app:
+        return render_template('roi_calculator_app.html', embed=False, hide_kanban_link=True,
+                               roi_lang='en' if request.args.get('lang') == 'en' else 'it')
+    return render_template('roi_calculator.html', embed=embed)
 
 
 @views_bp.route('/settings')
@@ -424,6 +467,48 @@ def mindmap_view():
 def settings_page():
     """Account settings — change password and/or email (uses /api/auth/change-credentials)."""
     return render_template('settings.html')
+
+
+# ── Menu sections: Document center, Templates, My drafts ───────────
+@views_bp.route('/document-center')
+@jwt_required(optional=True)
+def document_center():
+    """Docs + architecture index. The index itself is fetched client-side from /api/docs-index (superadmin only)."""
+    return render_template('document_center.html')
+
+
+@views_bp.route('/api/docs-index')
+@jwt_required()
+def docs_index():
+    """Names of the repo's docs/ files + GitHub base link. Superadmin only (internal architecture)."""
+    from ..models.user import User
+    user = User.query.filter_by(id=int(get_jwt_identity()), is_deleted=False).first()
+    if not user or user.role != 'superadmin':
+        abort(403)
+    root = Path(__file__).resolve().parents[2] / 'docs'
+    items = []
+    try:
+        for f in sorted(root.iterdir()):
+            if f.is_file() and f.suffix in ('.md', '.json', '.html'):
+                low = f.name.lower()
+                items.append({'name': f.name, 'kind': 'Architecture / decision' if ('architecture' in low or 'decision' in low) else 'Doc'})
+    except OSError:
+        pass
+    repo = os.environ.get('LEXFLOW_REPO_URL', 'https://github.com/Ole00007/lexflow-crm').rstrip('/')
+    return jsonify({'repo_url': repo, 'branch': os.environ.get('LEXFLOW_REPO_BRANCH', 'lexflow_hermes_v1'), 'docs': items})
+
+
+@views_bp.route('/templates')
+@jwt_required(optional=True)
+def templates_page():
+    from ..agent.drafts import KINDS
+    return render_template('templates_page.html', kinds=KINDS)
+
+
+@views_bp.route('/my-drafts')
+@jwt_required(optional=True)
+def drafts_page():
+    return render_template('drafts_page.html')
 
 
 # ── Intake Routes ──────────────────────────────────────────────────

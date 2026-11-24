@@ -23,6 +23,7 @@ _PING = {'are you thinking', 'are you there', 'are you working', 'still there', 
 _BLOCK = re.compile(r"\b(block(ed|ing)?|stuck|waiting|bloccat\w*|blocca\w*|bloccano|in attesa)\b", re.I)
 HELP_TEXT = ('I\'m here. I can: list your open or blocked tasks, show the agenda, summarize a document, draft a client '
              'update for a matter, create a task or schedule a hearing (I always ask you to confirm before writing). '
+             'Superadmins can also say "save this as a note in Obsidian". '
              'Try: "what is blocking me?" or "draft client update for matter <name>".')
 
 
@@ -113,3 +114,15 @@ def pending_from_reply(goal: str, reply: str) -> Optional[Dict[str, str]]:
     if r.startswith('for which matter') or r.startswith('which matter'):
         return {'goal': goal[:500], 'awaiting': 'matter'}
     return None
+
+
+def last_assistant_text(raw: Any, limit: int = 20000) -> str:
+    """Latest assistant message from the client-sent history, with a larger cap than the model-context cleaner."""
+    if not isinstance(raw, list):
+        return ''
+    for item in reversed(raw[-12:]):
+        if isinstance(item, dict) and str(item.get('role')) in ('assistant', 'bot'):
+            t = str(item.get('content') or item.get('text') or '').strip()
+            if t and not t.startswith('I can do this for you'):
+                return t[:limit]
+    return ''

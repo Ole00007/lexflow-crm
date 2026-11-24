@@ -260,8 +260,11 @@ class AgentTools:
                 out['ai_note'] = 'Model summary unavailable (' + str(e)[:60] + '); showing the extractive summary only.'
         return wrap_untrusted_data(out)
 
-    def draft_document(self, *, kind: str, caseid: int, language: str = 'en', note: str = '') -> Dict[str, Any]:
+    def draft_document(self, *, kind: str, caseid: int, language: str = 'en', note: str = '', profile: str = '', assistant: str = '') -> Dict[str, Any]:
         from .drafts import build_draft
+        from . import profiles as _pf
+        prof = _pf.get(profile)
+        asst = {'name': assistant.strip()[:60]} if assistant and assistant.strip() else None
         cases = self._call('GET', '/api/cases/', raw=True)
         matter = next((c for c in (cases if isinstance(cases, list) else []) if int(c.get('id') or -1) == int(caseid)), None)
         if not matter:
@@ -271,6 +274,7 @@ class AgentTools:
         events = [e for e in (events if isinstance(events, list) else []) if str(e.get('start_datetime') or '') >= date.today().isoformat()]
         events.sort(key=lambda e: str(e.get('start_datetime') or ''))
         d = build_draft(kind, language, matter, tasks, events, note)
+        d['text'] = _pf.wrap_template(d['text'], prof, language, asst) if kind != 'strategy' else d['text']
         text, ai = d['text'], False
         from . import llm
         if llm.enabled():  # model polishes the template; any failure keeps the template draft
@@ -278,13 +282,30 @@ class AgentTools:
                 facts = {'matter': matter.get('title'), 'ref': matter.get('display_id') or matter.get('case_no'),
                          'status': matter.get('status'), 'client': (matter.get('contact_name') or '').replace('(client)', '').strip(),
                          'upcoming_dates': [str(e.get('start_datetime'))[:16] + ' ' + str(e.get('title') or '') for e in events[:5]]}
-                polished = llm.polish_draft(kind, language, d['text'], facts, note)
+                baseline = d['text']
+                if kind == 'strategy':  # internal note: ground it in the matter's documents (only when the model opt-in is on)
+                    parts, budget = [], llm.max_chars()
+                    for doc in self._doc_candidates('', int(caseid))[:12]:
+                        if budget <= 0:
+                            break
+                        try:
+                            txt = self._load_document(doc)[0] or ''
+                        except Exception:
+                            continue
+                        chunk = txt[:min(budget, 8000)]
+                        if chunk.strip():
+                            parts.append(f"### SOURCE: {str(doc.get('name'))[:80]}\n{chunk}")
+                            budget -= len(chunk)
+                    if parts:
+                        baseline = '\n\n'.join(parts) + '\n\n' + baseline
+                polished = llm.polish_draft(kind, language, baseline, facts, note, _pf.prompt_block(prof, asst))
                 first = d['text'].splitlines()[0] if d['text'].lstrip().upper().startswith('DRAFT') else ''
                 text = polished if (not first or polished.lstrip().upper().startswith('DRAFT')) else first + '\n\n' + polished
                 ai = True
             except llm.LLMError:
                 pass
-        return wrap_untrusted_data({'found': True, 'subject': d['subject'], 'draft': text[:3300], 'ai': ai})
+        text = _dedupe_banner(text)
+        return wrap_untrusted_data({'found': True, 'subject': d['subject'], 'draft': text[:(9000 if kind == 'strategy' else 3300)], 'ai': ai, 'profile': prof['id'], 'model': (llm.last_info.get('model') if ai else None), 'model_failures': list(llm.last_info.get('failed') or [])}, limit=(20000 if kind == 'strategy' else 0))
 
     def list_tasks(self, *, query: str = '', status: str = '', limit: int = 15) -> Dict[str, Any]:
         rows = self._call('GET', '/api/tasks/', raw=True)
@@ -308,6 +329,49 @@ class AgentTools:
 
     def create_task(self, **args: Any) -> Dict[str, Any]:
         return self._call('POST', '/api/tasks/', json=args, extra_headers={'X-Agent-Name': 'lexflow-agent'})
+
+    def save_note(self, *, title: str, body: str, caseid: Optional[int] = None, matter: str = '') -> Dict[str, Any]:
+        """Write ONE new markdown note into the vault inbox. Superadmin only, flag LEXFLOW_AGENT_NOTES=1, never overwrites."""
+        import os, re as _re
+        from datetime import date as _date, datetime as _dt
+        from flask_jwt_extended import get_jwt_identity
+        from ..models.user import User
+        u = User.query.filter_by(id=int(get_jwt_identity()), is_deleted=False).first()
+        if not u or u.role != 'superadmin':
+            return wrap_untrusted_data({'status_code': 403, 'error': 'only a superadmin can save notes to the vault'})
+        if (os.environ.get('LEXFLOW_AGENT_NOTES') or '').strip().lower() not in ('1', 'true', 'yes', 'on'):
+            return wrap_untrusted_data({'status_code': 403, 'error': 'saving notes to the vault is switched off (LEXFLOW_AGENT_NOTES)'})
+        root = os.environ.get('LEXFLOW_VAULT_DIR', '').strip()
+        if not root or not os.path.isdir(root):
+            return wrap_untrusted_data({'status_code': 409, 'error': 'vault is not configured (LEXFLOW_VAULT_DIR)'})
+        root = os.path.realpath(root)
+        rel_dir = (os.environ.get('LEXFLOW_AGENT_NOTES_REL') or '_Inbox/Elisa').strip().strip('/')
+        folder = os.path.realpath(os.path.join(root, rel_dir))
+        if not folder.startswith(root + os.sep) or any(p.startswith('.') for p in rel_dir.split('/')):
+            return wrap_untrusted_data({'status_code': 400, 'error': 'invalid notes folder'})
+        os.makedirs(folder, exist_ok=True)
+        slug = _re.sub(r'[^A-Za-z0-9]+', '-', title).strip('-')[:60] or 'Note'
+        today = _date.today().isoformat()
+        text = body.replace('\r\n', '\n').strip()
+        text = _re.sub(r'\A---\n.*?\n---\n?', '', text, flags=_re.S).strip()      # no forged frontmatter from model/user text
+        text = _re.sub(r'\n+## Links\b.*\Z', '', text, flags=_re.S).rstrip()          # we add our own Links block
+        fm = ('---\ntags: [elisa, note]\nproject: LexFlow\nhome: 01-Projects/LexFlow\nsource: elisa\n'
+              f'created: {_dt.utcnow().strftime("%Y-%m-%dT%H:%MZ")}\n' + (f'matter: "{str(matter)[:80]}"\n' if matter else '') + '---\n')
+        doc = (fm + f'# {title}\n\n' + text + '\n\n## Links\n- Parent: [[LexFlow]]\n- Related: [[Elisa-Implementation-2026-10-29]]\n')
+        n = 0
+        while True:
+            name = f'{slug}-{today}' + (f'-{n}' if n else '') + '.md'
+            path = os.path.join(folder, name)
+            try:
+                with open(path, 'x', encoding='utf-8') as fh:       # 'x' = fail if it exists: never overwrite
+                    fh.write(doc)
+                break
+            except FileExistsError:
+                n += 1
+                if n > 50:
+                    return wrap_untrusted_data({'status_code': 409, 'error': 'too many notes with this title'})
+        rel = f'{rel_dir}/{name}'
+        return wrap_untrusted_data({'status_code': 200, 'body': {'saved': True, 'path_rel': rel, 'chars': len(doc)}})
 
     def create_calendar_event(self, **args: Any) -> Dict[str, Any]:
         return self._call('POST', '/api/calendar', json=args, extra_headers={'X-Agent-Name': 'lexflow-agent'})
@@ -351,9 +415,25 @@ class AgentTools:
             return self.create_task(**args)
         if tool == 'create_calendar_event':
             return self.create_calendar_event(**args)
+        if tool == 'save_note':
+            return self.save_note(**args)
         if tool == 'draft_notification':
             return self.draft_notification(**args)
         raise ValueError(f'Unknown tool: {tool}')
 
     def execute(self, tool: str, args: Dict[str, Any]) -> Dict[str, Any]:
         return self.call(tool, args)
+
+
+def _dedupe_banner(text: str) -> str:
+    """Keep the 'DRAFT — for lawyer review' banner once, on top (models sometimes repeat or append it)."""
+    import re as _re
+    pat = _re.compile(r'^\s*\[?\s*draft\s*[—-]\s*for lawyer review[^\n]*$', _re.I)
+    lines = text.splitlines()
+    banners = [l for l in lines if pat.match(l)]
+    if len(banners) <= 1 and (not banners or pat.match(lines[0])):
+        return text
+    kept = [l for l in lines if not pat.match(l)]
+    while kept and not kept[-1].strip():
+        kept.pop()
+    return (banners[0].strip().strip('[]') if banners else 'DRAFT — for lawyer review and signature before sending') + '\n\n' + '\n'.join(kept).lstrip('\n')

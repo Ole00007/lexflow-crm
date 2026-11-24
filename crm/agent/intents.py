@@ -20,7 +20,7 @@ _EVENT_RE = re.compile(
     r"metti in agenda|aggiungi in agenda|aggiungi (?:all'|al )?(?:agenda|calendario)|fissa|prenota|crea (?:un )?(?:evento|udienza|appuntamento|riunione))\b",
     re.I,
 )
-_MATTER_RE = re.compile(r"\b(?:matter|case|pratica|caso|fascicolo)\s+[\"“']?(?P<m>[^\"”']+?)[\"”']?(?=\s+(?:due|by|on|at|entro|before|priority|with|il|alle)\b|[.,;]|$)", re.I)
+_MATTER_RE = re.compile(r"\b(?:matter|case|pratica|caso|fascicolo)\s+[\"“']?(?P<m>[^\"”']+?)[\"”']?(?=\s+(?:due|by|on|at|entro|before|priority|with|il|alle|profile|assistant|assistente)\b|[.,;]|$)", re.I)
 _STOP_RE = re.compile(r"\s+(?:for|on|in|per|due|by|entro|before|at|alle|il|su)\b.*$", re.I)
 
 
@@ -175,7 +175,7 @@ def date_issue(goal: str, today: Optional[date] = None) -> Optional[str]:
 _SUMM_RE = re.compile(r"\b(?:summari[sz]e|summary of|sum up|riassumi|riassunto di|sintesi di|sintetizza)\b\s*(?:the\s+|il\s+|lo\s+|la\s+)?(?:document\s+|documento\s+|file\s+)?(?P<q>.*)$", re.I)
 _READ_RE = re.compile(r"\b(?:read|open|leggi|apri)\s+(?:the\s+|il\s+|lo\s+)?(?:document|doc|file|documento)\s+(?P<q>.*)$", re.I)
 _LISTDOC_RE = re.compile(r"\b(?:documents?|documenti|docs|allegati|attachments|files)\b", re.I)
-_DRAFT_RE = re.compile(r"\b(?:draft|write|prepare|compose|bozza|prepara|scrivi|redigi)\b.*\b(?:letter|email|mail|update|reminder|lettera|aggiornamento|promemoria|richiesta|request)\b", re.I)
+_DRAFT_RE = re.compile(r"\b(?:draft|write|prepare|compose|bozza|prepara|scrivi|redigi)\b.*\b(?:letter|email|mail|update|reminder|lettera|aggiornamento|promemoria|richiesta|request|strategy|strategic note|strategia|nota strategica|proposta strategica)\b", re.I)
 _IT_MARK = re.compile(r"\b(bozza|prepara|scrivi|redigi|lettera|aggiornamento|promemoria|richiesta|pratica|cliente|documenti|riassumi|della|per la)\b", re.I)
 
 
@@ -223,6 +223,8 @@ def is_list_docs(goal: str) -> bool:
 
 def draft_kind(goal: str) -> str:
     t = (goal or '').lower()
+    if any(w in t for w in ('strateg', 'piano', 'pianific', 'proposta strateg')):
+        return 'strategy'
     if any(w in t for w in ('reminder', 'promemoria', 'deadline', 'scadenz')):
         return 'deadline_reminder'
     if any(w in t for w in ('request', 'richiesta', 'documents needed', 'chiedere')):
@@ -232,3 +234,55 @@ def draft_kind(goal: str) -> str:
 
 def draft_language(goal: str) -> str:
     return 'it' if _IT_MARK.search(goal or '') else 'en'
+
+
+_PROFILE_WORDS = {
+    'executive': ('executive', 'busy', 'dirigente', 'manager'),
+    'anxious': ('anxious', 'worried', 'nervous', 'ansios', 'preoccupat'),
+    'analytical': ('analytical', 'detail', 'dettagliat', 'analitic'),
+    'low_literacy': ('plain language', 'simple words', 'semplice', 'non-lawyer', 'linguaggio semplice'),
+    'hostile': ('hostile', 'difficult client', 'adversarial', 'ostile', 'conflittual'),
+}
+
+
+def draft_profile(goal: str) -> str:
+    """Explicit 'profile: x' wins; otherwise keyword hints. '' = default profile."""
+    g = (goal or '').lower()
+    m = re.search(r"\bprofile\s*[:=]\s*([a-z_]{3,32})", g)
+    if m:
+        return m.group(1)
+    for pid, words in _PROFILE_WORDS.items():
+        if any(w in g for w in words):
+            return pid
+    return ''
+
+
+def draft_assistant(goal: str) -> str:
+    m = re.search(r"\b(?:assistant|assistente|PA)\s*[:=]\s*([A-Za-zÀ-ÿ'\- ]{2,40}?)(?=[,.;]|$|\s+(?:for|per|about|su)\b)", goal or '')
+    return m.group(1).strip() if m else ''
+
+
+_SAVE_NOTE_RE = re.compile(r"\b(?:save|write|store|put|add|salva|scrivi|metti)\b.*\b(?:obsidian|vault)\b|\b(?:obsidian|vault)\b.*\b(?:save|write|store|salva|scrivi)\b|\b(?:save|salva)\b\s+(?:this|it|that|the draft|the note|questo|la bozza)\b.*\b(?:note|nota)\b", re.I)
+
+
+def is_save_note(goal: str) -> bool:
+    return bool(_SAVE_NOTE_RE.search(goal or ''))
+
+
+def note_title(goal: str) -> str:
+    m = re.search(r"\b(?:called|titled|named|intitolata|chiamata|title)\s*[:=]?\s*[\"“']?([^\"”'\n:]{3,100}?)[\"”']?\s*(?:[:\n]|$)", goal or '', re.I)
+    return m.group(1).strip() if m else ''
+
+
+def note_inline_text(goal: str) -> str:
+    """Text written after a colon: 'save note in Obsidian: <text>'. A colon that only introduces a title
+    ('... titled: Hearing update') is NOT note text; then the note body is Elisa's previous answer."""
+    g = goal or ''
+    if ':' not in g:
+        return ''
+    head, tail = g.split(':', 1)
+    if re.search(r"\b(?:called|titled|named|title|intitolata|chiamata)\s*$", head.strip(), re.I):
+        # 'titled: <title>: <text>' -> text after the second colon; otherwise no inline text
+        tail = tail.split(':', 1)[1] if ':' in tail else ''
+    tail = tail.strip()
+    return tail if len(tail) >= 8 else ''
