@@ -37,6 +37,7 @@
     hidden: {},            // type -> true
     todayMode: false, localMode: false,
     selected: null, hover: null, query: '',
+    filterVisible: null, filterActive: false,
     view: { x: 0, y: 0, k: 1 },
     alpha: 1, w: 0, h: 0, dpr: window.devicePixelRatio || 1,
     drag: null, pan: null, lastUpdate: null, didFit: false
@@ -50,6 +51,53 @@
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (text != null) { e.textContent = text; } return e; }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function shortLabel(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+
+  /* ── Shared task filter ──────────────────────────────────────────────
+     Dims non-matching case/task nodes (and their links) to near-invisible.
+     Matching is decided by the shared component; the node stays in the
+     physics simulation so the layout does NOT re-simulate / jump. */
+  var graphFilter = null;
+  function isFilterable(n) { return n.type === 'task' || n.type === 'case'; }
+  function graphFeatures(n, ctx) {
+    var d = n.data || {};
+    var done = window.TaskFilters && TaskFilters.inFinished(d.status);
+    var blocked = !!n.blocked;
+    var priorityHigh = /high|urgent/i.test(String(d.priority || ''));
+    var overdue = n.today === 'overdue';
+    var dueSoon = n.today === 'soon';
+    var isMine = false;
+    if (ctx.myUserId != null && !done) {
+      if (String(d.userid) === String(ctx.myUserId)) { isMine = true; }
+      else {
+        var nb = state.adj[n.id] || {};
+        for (var k in nb) {
+          var an = state.byId[k];
+          if (an && an.type === 'staff' && String((an.data || {}).user_id) === String(ctx.myUserId)) { isMine = true; break; }
+        }
+      }
+    }
+    return { done: done, blocked: blocked, priorityHigh: priorityHigh, overdue: overdue, dueSoon: dueSoon, isMine: isMine, blocksOthers: false };
+  }
+  function createGraphFilter() {
+    if (graphFilter || !window.TaskFilters) return;
+    var mount = document.getElementById('graphFilterMount');
+    if (!mount) return;
+    graphFilter = window.TaskFilters.create({
+      mount: mount,
+      getItems: function () { return state.nodes.filter(isFilterable); },
+      features: graphFeatures,
+      onApply: function (visible, m) {
+        var vis = {};
+        (visible || []).forEach(function (n) { vis[String(n.id)] = 1; });
+        state.filterVisible = vis;
+        state.filterActive = m ? m.activeCount > 0 : false;
+        if (state.nodes.length) {
+          if (state.filterActive && (!visible || !visible.length)) { showState('No tasks match — Clear filters'); }
+          else { showState(null); }
+        }
+      }
+    });
+  }
 
   /* ── data ──────────────────────────────────────────────────────────── */
   function classify(n) {
@@ -102,6 +150,7 @@
     if (state.selected && !byId[state.selected]) { state.selected = null; }
     if (added || !state.didFit) { state.alpha = Math.max(state.alpha, added ? 0.6 : 1); }
     buildTypeChips(); renderToday(); renderDetail();
+    if (graphFilter) { graphFilter.refresh(); }
   }
 
   /* ── vault notes (optional; never breaks the graph) ───────────────── */
@@ -205,6 +254,10 @@
   }
   function emphasis(n) {
     // 1 = full, 0.18 = dimmed
+    // shared task filter: dim non-matching case/task nodes (layout stays stable)
+    if (state.filterActive && isFilterable(n) && !(state.filterVisible && state.filterVisible[String(n.id)])) {
+      return 0.05;
+    }
     var q = state.query;
     if (q && String(n.label).toLowerCase().indexOf(q) === -1) { return 0.14; }
     if (state.todayMode) {
@@ -285,6 +338,22 @@
       ctx.lineWidth = (on ? 1.8 : 1) / v.k;
       ctx.beginPath(); ctx.moveTo(e.a.x, e.a.y); ctx.lineTo(e.b.x, e.b.y); ctx.stroke();
     });
+    // edge labels (client / case task / hearing / calendar event / owner) — readable flow when zoomed
+    if (v.k > 0.75 || state.localMode || state.selected || state.hover) {
+      state.edges.forEach(function (e) {
+        if (!isVisible(e.a) || !isVisible(e.b) || !e.label) { return; }
+        var em = Math.min(emphasis(e.a), emphasis(e.b));
+        if (em < 0.5) { return; }
+        var label = e.label, tgt = focus && (e.a.id === focus || e.b.id === focus);
+        ctx.font = (9 / v.k) + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif';
+        var tw = ctx.measureText(label).width, mx = (e.a.x + e.b.x) / 2, my = (e.a.y + e.b.y) / 2;
+        ctx.globalAlpha = em * (tgt ? 0.95 : 0.5);
+        ctx.fillStyle = css('--bg', '#0E1117'); ctx.fillRect(mx - tw / 2 - 3, my - 9 / v.k / 2 - 3, tw + 6, 9 / v.k + 6);
+        ctx.lineWidth = 1 / v.k; ctx.strokeStyle = css('--border', '#1E2A3A'); ctx.strokeRect(mx - tw / 2 - 3, my - 9 / v.k / 2 - 3, tw + 6, 9 / v.k + 6);
+        ctx.fillStyle = faint; ctx.fillText(label, mx, my);
+        ctx.globalAlpha = 1;
+      });
+    }
 
     var drawLabels = [];
     state.nodes.forEach(function (n) {
@@ -320,7 +389,11 @@
     });
     drawLabels.forEach(function (n) {
       var t = shortLabel(n.label, 34), y = n.y + n.r + 3, w = ctx.measureText(t).width, hgt = 15 / Math.max(v.k, 0.8);
-      var box = { x0: n.x - w / 2 - 2, x1: n.x + w / 2 + 2, y0: y - 1, y1: y + hgt };
+      // responsible people (role-coloured) shown under task node labels, smaller
+      var resp = [];
+      if (n.type === 'task' && (n.data && n.data.responsible)) { resp = n.data.responsible; }
+      var respH = resp.length * (11 / Math.max(v.k, 0.8));
+      var box = { x0: n.x - w / 2 - 2, x1: n.x + w / 2 + 2, y0: y - 1, y1: y + hgt + respH };
       var must = n.id === state.selected || n.id === state.hover;
       if (!must) {
         for (var q = 0; q < placed.length; q++) {
@@ -541,13 +614,37 @@
     }
     var tinfo = TYPE[n.type];
     if (tinfo && tinfo.href) { var a = el('a', 'gp-btn', 'Open in ' + tinfo.label.toLowerCase()); a.href = tinfo.href; act.appendChild(a); }
+    if (n.type === 'case') {
+      var fm = el('button', 'gp-btn gp-btn-primary', 'Focus this matter'); fm.type = 'button';
+      fm.addEventListener('click', function () { focusMatter(n.id); });
+      act.appendChild(fm);
+    }
     var f = el('button', 'gp-btn', 'Focus neighbourhood'); f.type = 'button'; f.addEventListener('click', function () { setMode('local', true); }); act.appendChild(f);
     host.appendChild(act);
+  }
+
+  // per-matter execution diagram: case + client + its tasks + their events/staff + statuses (readable by a lawyer)
+  function focusMatter(id) {
+    var seed = neighborsOf(id, 1);            // case + direct neighbours (client, tasks, events, staff, status)
+    var extra = {};
+    Object.keys(seed).forEach(function (k) {  // second hop: each task's staff/event/status
+      var n = state.byId[k]; if (!n) { return; }
+      if (n.type === 'task' || n.type === 'event') {
+        Object.keys(state.adj[k] || {}).forEach(function (j) { extra[j] = 1; });
+      }
+    });
+    focusSet = seed; Object.keys(extra).forEach(function (j) { focusSet[j] = 1; });
+    state.localMode = true;
+    $('gp-mode-local').classList.add('on'); $('gp-mode-local').setAttribute('aria-pressed', 'true');
+    select(id, true);
+    state.alpha = Math.max(state.alpha, 0.5);
+    setTimeout(fitView, 80); setTimeout(fitView, 400);
   }
 
   /* ── boot ──────────────────────────────────────────────────────────── */
   resize();
   requestAnimationFrame(frame);
+  createGraphFilter();
   load();
   setInterval(function () { if (!document.hidden) { load(); } }, POLL_MS);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { load(); } });

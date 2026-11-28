@@ -38,10 +38,11 @@ TOOL_SPECS = {
     'list_documents': ToolSpec('list_documents', False, (), ('query', 'caseid')),
     'read_document': ToolSpec('read_document', False, ('query',), ('caseid', 'max_chars')),
     'summarize_document': ToolSpec('summarize_document', False, ('query',), ('caseid',)),
-    'draft_document': ToolSpec('draft_document', False, ('kind', 'caseid'), ('language', 'note')),
+    'draft_document': ToolSpec('draft_document', False, ('kind', 'caseid'), ('language', 'note', 'profile', 'assistant')),
     'list_tasks': ToolSpec('list_tasks', False, (), ('query', 'status', 'limit')),
     'create_task': ToolSpec('create_task', True, ('title', 'caseid'), ('description', 'duedate', 'startdate', 'priority', 'userid')),
     'create_calendar_event': ToolSpec('create_calendar_event', True, ('title', 'start_datetime'), ('end_datetime', 'caseid', 'event_type', 'location', 'description')),
+    'save_note': ToolSpec('save_note', False, ('title', 'body'), ('caseid', 'matter')),
     'draft_notification': ToolSpec('draft_notification', True, ('subject', 'body'), ('recipient', 'token', 'authorization')),
 }
 
@@ -53,6 +54,30 @@ def is_agent_enabled() -> bool:
 def ensure_agent_enabled() -> None:
     if not is_agent_enabled():
         abort(404)
+
+
+KILL_SWITCH_KEY = '__kill_switch__'
+
+
+def kill_switch_engaged(workspace_id) -> bool:
+    """True when the per-workspace kill switch is engaged (agent paused)."""
+    if workspace_id is None:
+        return False
+    from ..models.agent_policy import AgentPolicy
+    row = AgentPolicy.query.filter_by(workspace_id=workspace_id, event_key=KILL_SWITCH_KEY).first()
+    return bool(row and row.enabled)
+
+
+def ensure_workspace_not_killed(workspace_id) -> None:
+    """Hard stop for a paused workspace.
+
+    The switch used to be consulted only when creating drafts, so a lawyer who
+    flipped it could keep chatting with Elisa and keep approving actions — the UI
+    said "paused" while she kept working. Every write-generating agent route now
+    calls this; read-only routes stay open so the operator can still see state.
+    """
+    if kill_switch_engaged(workspace_id):
+        abort(403, description='The agent is paused for this workspace (kill switch engaged)')
 
 
 def redact_sensitive(value: Any) -> Any:
@@ -88,6 +113,16 @@ def _require_str(args: Dict[str, Any], key: str, max_len: int = 500) -> str:
     return value
 
 
+def read_cap() -> int:
+    """Per-call ceiling for read_document. Env LEXFLOW_AGENT_READ_MAX_CHARS (default 3000, hard max 30000)."""
+    import os
+    try:
+        v = int(os.environ.get('LEXFLOW_AGENT_READ_MAX_CHARS', '3000'))
+    except ValueError:
+        v = 3000
+    return max(200, min(v, 30000))
+
+
 def validate_tool_call(tool: str, args: Dict[str, Any]) -> Dict[str, Any]:
     spec = TOOL_SPECS.get(tool)
     if not spec:
@@ -111,20 +146,29 @@ def validate_tool_call(tool: str, args: Dict[str, Any]) -> Dict[str, Any]:
             else:
                 cleaned[key] = str(args[key]).strip().lower() in ('1', 'true', 'yes', 'on')
         else:
-            cleaned[key] = _require_str(args, key, 2000 if key == 'description' else 500 if key == 'reason' else 255)
+            cleaned[key] = _require_str(args, key, 20000 if key == 'body' else 2000 if key == 'description' else 500 if key == 'reason' else 255)
     if tool == 'update_task_status':
         status = cleaned['status'].strip().lower()
         if status not in ('pending', 'in_progress', 'done', 'blocked', 'waiting_docs', 'review', 'closed', 'open'):
             raise AgentGuardError('status is not allowed')
         cleaned['status'] = status
     if tool == 'read_document':
-        cleaned['max_chars'] = max(200, min(int(cleaned.get('max_chars', 2500)), 3000))
+        cleaned['max_chars'] = max(200, min(int(cleaned.get('max_chars', 2500)), read_cap()))
     if tool == 'draft_document':
-        if cleaned['kind'] not in ('client_update', 'document_request', 'deadline_reminder'):
+        if cleaned['kind'] not in ('client_update', 'document_request', 'deadline_reminder', 'strategy'):
             raise AgentGuardError('kind is not allowed')
         if cleaned.get('language', 'en') not in ('it', 'en'):
             raise AgentGuardError('language must be it or en')
         cleaned.setdefault('language', 'en')
+        if 'profile' in cleaned:
+            from . import profiles
+            cleaned['profile'] = cleaned['profile'].strip().lower()
+            if cleaned['profile'] not in profiles.ids():
+                raise AgentGuardError('profile is not allowed')
+    if tool == 'save_note':
+        cleaned['title'] = ' '.join(cleaned['title'].split())[:120]
+        if len(cleaned['title']) < 3:
+            raise AgentGuardError('title is too short')
     if tool == 'create_task':
         for k in ('duedate', 'startdate'):
             if k in cleaned:
@@ -165,18 +209,19 @@ def summarize_data(value: Any, limit: int = 500) -> str:
     return text
 
 
-def wrap_untrusted_data(value: Any) -> Dict[str, Any]:
+def wrap_untrusted_data(value: Any, limit: int = 0) -> Dict[str, Any]:
+    cap = limit if limit and limit > MAX_TOOL_RESULT_BYTES else MAX_TOOL_RESULT_BYTES
     try:
         text = json.dumps(redact_sensitive(value), ensure_ascii=False, default=str, sort_keys=True)
     except Exception:
         text = str(value)
-    if len(text) <= MAX_TOOL_RESULT_BYTES:
+    if len(text) <= cap:
         return {'untrusted_data': redact_sensitive(value)}
     return {
         'untrusted_data': {
             'truncated': True,
             'bytes': len(text),
-            'preview': text[:MAX_TOOL_RESULT_BYTES],
+            'preview': text[:cap],
         }
     }
 

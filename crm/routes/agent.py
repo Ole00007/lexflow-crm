@@ -9,14 +9,25 @@ from ..extensions import limiter, db
 from ..models.agent_audit import AgentAudit, AgentPendingAction, AgentRun
 from ..models.user import User
 from ..workspace import workspace_filter
-from ..agent import dialog
-from ..agent.brain import HttpLLMBrain, RuleBrain
+from ..agent import dialog, intents
+from ..agent.brain import HttpLLMBrain, NoteBrain, RuleBrain
 from ..agent.router import HybridBrain
-from ..agent.guard import ensure_agent_enabled
+from ..agent.guard import AgentGuardError, ensure_agent_enabled, ensure_workspace_not_killed
 from ..agent.runner import AgentRunner, AgentRuntimeError
 
 
 agent_bp = Blueprint('agent', __name__)
+
+
+@agent_bp.errorhandler(403)
+def _agent_forbidden(err):
+    """Keep agent 403s machine-readable.
+
+    abort(403) renders Flask's HTML page, which the bubble cannot parse, so a
+    paused workspace showed "Something went wrong." instead of why. The guard's
+    description carries the reason; hand it back as JSON.
+    """
+    return jsonify({'error': getattr(err, 'description', 'Forbidden')}), 403
 
 
 def _current_user():
@@ -71,6 +82,7 @@ def create_run():
     blocked = _require_superadmin(user)
     if blocked:
         return blocked
+    ensure_workspace_not_killed(getattr(user, 'workspace_id', None))
     body = request.get_json(silent=True) or {}
     goal = str(body.get('goal') or '').strip()
     if not goal:
@@ -123,12 +135,13 @@ def approve_action(action_id):
     blocked = _require_superadmin(user)
     if blocked:
         return blocked
+    ensure_workspace_not_killed(getattr(user, 'workspace_id', None))
     runner = AgentRunner(user=user, token=request.headers.get('Authorization') or '', brain=_brain())
     try:
         outcome = runner.resolve_action(action_id, approve=True, actor_user=user)
     except AgentRuntimeError as exc:
         text = str(exc)
-        status = 404 if 'not found' in text else 409 if 'already resolved' in text else 403
+        status = 404 if 'not found' in text else 409 if 'already resolved' in text else 410 if 'expired' in text else 403
         return jsonify({'error': text}), status
     return jsonify(outcome.payload), outcome.status_code
 
@@ -146,7 +159,7 @@ def reject_action(action_id):
         outcome = runner.resolve_action(action_id, approve=False, actor_user=user)
     except AgentRuntimeError as exc:
         text = str(exc)
-        status = 404 if 'not found' in text else 409 if 'already resolved' in text else 403
+        status = 404 if 'not found' in text else 409 if 'already resolved' in text else 410 if 'expired' in text else 403
         return jsonify({'error': text}), status
     return jsonify(outcome.payload), outcome.status_code
 
@@ -178,6 +191,8 @@ def describe_action(tool, args):
         return f"Set task #{args.get('task_id')} to “{args.get('status')}”"
     if tool == 'flag_lawyer':
         return f"Flag the lawyer on task #{args.get('task_id')}: {args.get('reason')}"
+    if tool == 'save_note':
+        return f"Save note “{args.get('title')}” to the Obsidian vault (_Inbox/Elisa)"
     if tool == 'draft_notification':
         return f"Draft notification “{args.get('subject')}”"
     return f"{tool} {args}"
@@ -206,12 +221,39 @@ def chat():
     blocked = _require_user(user)
     if blocked:
         return blocked
+    ensure_workspace_not_killed(getattr(user, 'workspace_id', None))
     body = request.get_json(silent=True) or {}
     message = str(body.get('message') or '').strip()
     if not message:
         return jsonify({'error': 'message is required'}), 400
     if len(message) > 500:
         return jsonify({'error': 'message must be 500 characters or fewer'}), 400
+    if intents.is_save_note(message):
+        text = intents.note_inline_text(message) or dialog.last_assistant_text(body.get('history'))
+        if not text:
+            return jsonify({'reply': 'What should I save? Ask me for something first (for example a draft), then say "save this as a note in Obsidian", or write: save note in Obsidian: <your text>.',
+                            'status': 'completed', 'run_id': None, 'pending_action': None, 'draft': False, 'pending': None,
+                            'focus': dialog.clean_focus(body.get('focus'))}), 200
+        first = next((ln.strip(' #*') for ln in text.splitlines() if ln.strip() and not ln.upper().startswith(('DRAFT', 'BOZZA'))), '')
+        if first.lower().startswith('subject:'):
+            first = first[8:].strip()
+        title = intents.note_title(message) or first[:80] or 'Elisa note'
+        focus_now = dialog.clean_focus(body.get('focus')) or ''
+        runner = AgentRunner(user=user, token=request.headers.get('Authorization') or '', brain=NoteBrain(title, text, focus_now))
+        try:
+            outcome = runner.run_goal('save note to vault')
+        except AgentGuardError as exc:
+            return jsonify({'reply': f'I cannot save that: {exc}', 'status': 'error', 'run_id': None, 'pending_action': None,
+                            'draft': False, 'pending': None, 'focus': focus_now}), 200
+        if outcome.status_code >= 400:
+            err = str((outcome.payload or {}).get('error') or (outcome.payload or {}).get('run', {}).get('final_text') or 'error')
+            msg = 'Notes are switched off or you are not allowed to save them.' if '403' in err else 'I could not save the note: ' + err[:160]
+            return jsonify({'reply': msg, 'status': 'error', 'run_id': None, 'pending_action': None, 'draft': False,
+                            'pending': None, 'focus': focus_now or None}), 200
+        out = _chat_payload(outcome.payload)
+        out['pending'] = None
+        out['focus'] = focus_now or None
+        return jsonify(out), (200 if outcome.status_code < 500 else outcome.status_code)
     history = dialog.clean_history(body.get('history'))
     pending = dialog.clean_pending(body.get('pending'))
     page = dialog.clean_page(body.get('page'))
@@ -244,12 +286,14 @@ def _resolve(action_id, approve):
     blocked = _require_user(user)
     if blocked:
         return blocked
+    if approve:
+        ensure_workspace_not_killed(getattr(user, 'workspace_id', None))
     runner = AgentRunner(user=user, token=request.headers.get('Authorization') or '', brain=_chat_brain())
     try:
         outcome = runner.resolve_action(action_id, approve=approve, actor_user=user)
     except AgentRuntimeError as exc:
         text = str(exc)
-        status = 404 if 'not found' in text else 409 if 'already resolved' in text else 403
+        status = 404 if 'not found' in text else 409 if 'already resolved' in text else 410 if 'expired' in text else 403
         return jsonify({'error': text}), status
     if outcome.status_code >= 400:
         return jsonify({'reply': 'That did not work: ' + str((outcome.payload or {}).get('error', 'error')), 'status': 'error'}), outcome.status_code

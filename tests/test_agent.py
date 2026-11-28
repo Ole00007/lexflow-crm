@@ -2,10 +2,14 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import date as _d, timedelta as _td
+_FUT = (_d.today() + _td(days=60)).isoformat()          # future task due date
+_FUT_EVT = (_d.today() + _td(days=20)).isoformat()      # future hearing date (inside agenda's 30-day window)
 import sqlite3
 import subprocess
 import sys
 import tempfile
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -284,7 +288,7 @@ def run_migration_check(verbose=False):
     failures = []
     from alembic.script import ScriptDirectory
     heads = ScriptDirectory(str(REPO / 'migrations')).get_heads()
-    check('single alembic head is latest revision (T-009 scheduled_actions)', heads == ['m4b5c6d7e8f9'], failures, verbose)
+    check('single alembic head is the lexflow-latest merge revision', heads == ['p8f9a0b1c2d3'], failures, verbose)
 
     tmp = Path(tempfile.mkdtemp(prefix='agent_migrate_'))
     db_path = tmp / 'migrate.db'
@@ -392,7 +396,9 @@ def test_elisa_chat_tasks_and_agenda():
     assert client.post('/api/agent/chat', headers=h, json={}).status_code == 400
     assert client.post('/api/agent/chat', headers=h, json={'message': 'x' * 501}).status_code == 400
 
-    r = client.post('/api/agent/chat', headers=h, json={'message': 'Create task Send filing receipt to client for matter Rasing separazione due 2026-11-03 priority high'})
+    due = (date.today() + timedelta(days=3)).isoformat()  # date-relative: never goes stale
+    hearing = (date.today() + timedelta(days=9)).isoformat()
+    r = client.post('/api/agent/chat', headers=h, json={'message': f'Create task Send filing receipt to client for matter Rasing separazione due {due} priority high'})
     d = r.get_json()
     assert r.status_code == 200, d
     assert d['status'] == 'pending_approval' and d['pending_action']['tool'] == 'create_task', d
@@ -404,15 +410,15 @@ def test_elisa_chat_tasks_and_agenda():
     assert ok.status_code == 200, ok.get_json()
     with state['app'].app_context():
         t = Task.query.filter_by(title='Send filing receipt to client').first()
-        assert t is not None and str(t.duedate) == '2026-11-03' and t.priority == 'High'
+        assert t is not None and str(t.duedate) == due and t.priority == 'High'
     assert client.post(f'/api/agent/chat/actions/{aid}/approve', headers=h).status_code == 409  # single use
 
-    r = client.post('/api/agent/chat', headers=h, json={'message': 'Schedule hearing Rasing vs Rossi on 2026-11-12 at 10:30 matter Rasing separazione'})
+    r = client.post('/api/agent/chat', headers=h, json={'message': f'Schedule hearing Rasing vs Rossi on {hearing} at 10:30 matter Rasing separazione'})
     d = r.get_json()
     assert d['pending_action']['tool'] == 'create_calendar_event', d
     assert client.post(f"/api/agent/chat/actions/{d['pending_action']['id']}/approve", headers=h).status_code == 200
     r = client.post('/api/agent/chat', headers=h, json={'message': 'What is on my agenda calendar?'})
-    assert '2026-11-12 10:30' in r.get_json()['reply'], r.get_json()
+    assert f'{hearing} 10:30' in r.get_json()['reply'], r.get_json()
 
     r = client.post('/api/agent/chat', headers=h, json={'message': 'show my open tasks'})
     assert 'Send filing receipt' in r.get_json()['reply'], r.get_json()
@@ -853,3 +859,19 @@ def test_blocked_intent_in_italian():
     from crm.agent import dialog
     for m in ('cosa mi blocca?', 'quali task sono bloccati', 'what is blocking me here?'):
         assert dialog.resolve(m, [], None)['goal'].startswith('show my blocked') or 'task' in m
+
+
+def test_router_accepts_plain_prose_answer_and_long_final(monkeypatch):
+    """'translate it' style requests: the model answers in prose (not JSON) and must not be reported as 'cannot reach model'."""
+    from crm.agent import router
+    monkeypatch.setattr(router.llm, 'enabled', lambda: True)
+    long_text = 'Bozza: ' + 'testo ' * 700       # ~4.2k chars, above the old 1500 cap
+    monkeypatch.setattr(router.llm, 'complete', lambda s, u, max_tokens=0: long_text)
+    b = router.HybridBrain({'conversation': [], 'page': {'path': '/kanban'}})
+    out = b.next_step('translate it to italian', [])
+    assert out['final'].startswith('Bozza:') and len(out['final']) > 3000, out
+    assert b.last_mode == 'model'
+    # a truncated JSON blob is still a failure, and degrades to the offline message
+    monkeypatch.setattr(router.llm, 'complete', lambda s, u, max_tokens=0: '{"final": "cut off')
+    b2 = router.HybridBrain({'conversation': [], 'page': {'path': '/kanban'}})
+    assert "can't reach my language model" in b2.next_step('translate it to italian', [])['final']

@@ -176,7 +176,9 @@ class RuleBrain(Brain):
                 return {'final': f"Which matter? I could not match '{hint}'."}
             if intents.is_draft(goal):
                 return {'tool': 'draft_document', 'args': {'kind': intents.draft_kind(goal), 'caseid': match['id'],
-                                                           'language': intents.draft_language(goal)}}
+                                                           'language': intents.draft_language(goal),
+                                                           **({'profile': intents.draft_profile(goal)} if intents.draft_profile(goal) else {}),
+                                                           **({'assistant': intents.draft_assistant(goal)} if intents.draft_assistant(goal) else {})}}
             return {'tool': 'list_documents', 'args': {'caseid': match['id']}}
         if last_tool is not None:
             return None
@@ -419,3 +421,21 @@ class HttpLLMBrain(Brain):
         payload = {'model': self.model, 'messages': messages, 'temperature': 0}
         data = self.transport(payload) if self.transport else self._default_transport(payload)
         return self._parse_message(data)
+
+
+
+class NoteBrain(Brain):
+    """One fixed step: run save_note (no confirmation by Ole's decision; superadmin + LEXFLOW_AGENT_NOTES + inbox-only + never overwrites)."""
+
+    def __init__(self, title: str, body: str, matter: str = ''):
+        self.title, self.body, self.matter = title, body, matter
+
+    def next_step(self, goal: str, history: List[Dict[str, Any]]) -> Dict[str, Any]:
+        if history:
+            res = (history[-1].get('result') or {}).get('untrusted_data') or {}
+            body = res.get('body') or {}
+            return {'final': f"Saved to your Obsidian vault: {body.get('path_rel', '_Inbox/Elisa')}"}
+        args = {'title': self.title, 'body': self.body}
+        if self.matter:
+            args['matter'] = self.matter
+        return {'tool': 'save_note', 'args': args}
