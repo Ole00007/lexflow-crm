@@ -35,6 +35,16 @@ def upgrade():
         "VALUES (1, 'LexFlow Default', 'lexflow', 'Default workspace for legacy data', TRUE)"
     )
 
+    # 2b. The seed used an explicit id, so on PostgreSQL the serial sequence was
+    # never advanced and the next ORM INSERT would collide on id=1.
+    # No-op on SQLite; setval to max(id) is idempotent (never moves the sequence
+    # below existing rows).
+    if op.get_bind().dialect.name == 'postgresql':
+        op.execute(
+            "SELECT setval(pg_get_serial_sequence('workspaces', 'id'), "
+            "GREATEST((SELECT COALESCE(MAX(id), 1) FROM workspaces), 1))"
+        )
+
     # 3. Add workspace_id to each table using batch mode
     tables = [
         'users', 'contacts', 'cases', 'tasks', 'deadlines', 'notes',
