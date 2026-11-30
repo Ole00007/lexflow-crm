@@ -334,6 +334,10 @@ def create_app():
     from .routes.google_oauth_routes import google_oauth_bp
     app.register_blueprint(google_oauth_bp)
 
+    # Public SEO routes (/robots.txt, /sitemap.xml)
+    from .routes.seo import seo_bp
+    app.register_blueprint(seo_bp)
+
     # View Blueprint
     from .routes.views import views_bp
     app.register_blueprint(views_bp)
