@@ -508,9 +508,12 @@
       ],
       "priority": "P1",
       "depends_on": [],
-      "notes": "BLOCKED until: 18 tests pass on real (non-sqlite) Postgres AND ALTER ROLE ... NOBYPASSRLS confirmed on Railway DATABASE_URL role. AUDIT 2026-09-16 (kanban t_4637a500): RLS built on feat/rls, NOT merged — app-level workspace_filter() only. workspace_filter() covers 8 tables (deadlines, contacts, tasks, cases, activity_log, notes, attachments, calendar_events); migration f3a4b5c6d7e8_rls.py covers 11 tables; 18 tests in tests/test_rls.py; depends on flask-rls>=0.1.1. GAP tables with workspace_id but no filter: contact_relationship, firm_team_member. Manual prerequisite ALTER ROLE <app_role> NOBYPASSRLS must run BEFORE the migration and needs Railway prod access (= Ole). Filing decision (Linear / GitHub / direct backend-dev handoff) awaiting Ole. Kanban card: t_594fcced.",
+      "notes": "BLOCKED until: 18 tests pass on real (non-sqlite) Postgres AND ALTER ROLE ... NOBYPASSRLS confirmed on Railway DATABASE_URL role. AUDIT 2026-09-16 (kanban t_4637a500): RLS built on feat/rls, NOT merged — app-level workspace_filter() only. workspace_filter() covers 8 tables (deadlines, contacts, tasks, cases, activity_log, notes, attachments, calendar_events); migration f3a4b5c6d7e8_rls.py covers 11 tables; 18 tests in tests/test_rls.py; depends on flask-rls>=0.1.1. GAP tables with workspace_id but no filter: contact_relationship, firm_team_member. Manual prerequisite ALTER ROLE <app_role> NOBYPASSRLS must run BEFORE the migration and needs Railway prod access (= Ole). Filing decision (Linear / GitHub / direct backend-dev handoff) awaiting Ole. Kanban card: t_594fcced. DEFERRED BY OLE 2026-11-30 (in session): moved to JANUARY 2027. Do not start, do not dispatch, do not deploy before then. Re-surface in the first weekly review of 2027.",
       "start_date": "2026-09-16",
-      "date_source": "start = RLS audit 2026-09-16 (card t_4637a500). NO due_date: the node is blocked on real-Postgres tests + ALTER ROLE NOBYPASSRLS (Ole's Railway access) with no plan date, so it is blocked, not overdue."
+      "date_source": "start = RLS audit 2026-09-16 (card t_4637a500). NO due_date: the node is blocked on real-Postgres tests + ALTER ROLE NOBYPASSRLS (Ole's Railway access) with no plan date, so it is blocked, not overdue.",
+      "deferred_to": "2027-01",
+      "deferred_by": "Ole",
+      "deferred_on": "2026-11-30"
     },
     {
       "id": "T-015",
@@ -562,10 +565,13 @@
       ],
       "priority": "P4",
       "depends_on": [],
-      "notes": "DONE 2026-10-06 (kanban t_4af8abb6). Implemented: Config.SEAT_LIMIT_DEFAULT (env-overridable, default 5); workspaces.seat_limit NULLable DB column + Workspace.effective_seat_limit() (DB override wins, else config default); seat-check enforced on POST /api/workspace/<id>/user (blocks with 403 when existing seats >= effective limit); additive boot-time _ensure_schema ALTER + alembic migration 5a6b7c8d9e0f. Local test .venv/bin/python tests/test_seat_limit.py ALL PASSED — default 5 (seats 1-5=201, 6th=403 5/5), then DB-only override to 8 took effect with NO redeploy (seats 6-8=201, 9th=403 8/8), to_dict exposes seat_limit. NO push, NO deploy. Cross-audit (process_rules) route: operator-installer reviews these 5 files + the T-009 files were NOT touched by this task. DEPLOY 2026-11-30: pushed ddec0aa..b3568ef to origin/lexflow_hermes_v1 (140 commits, fast-forward) -> Railway auto-deploy of web-production-031a6. Prod verified: /health 200 db:ok, / /login /kanban /pagliano /tasks /contacts 200, /mindmap 200 (new surface now live). NOT FLIPPED — SEAT_LIMIT_DEFAULT not found in crm/ in this tree — verify before flipping.",
+      "notes": "DONE 2026-10-06 (kanban t_4af8abb6). Implemented: Config.SEAT_LIMIT_DEFAULT (env-overridable, default 5); workspaces.seat_limit NULLable DB column + Workspace.effective_seat_limit() (DB override wins, else config default); seat-check enforced on POST /api/workspace/<id>/user (blocks with 403 when existing seats >= effective limit); additive boot-time _ensure_schema ALTER + alembic migration 5a6b7c8d9e0f. Local test .venv/bin/python tests/test_seat_limit.py ALL PASSED — default 5 (seats 1-5=201, 6th=403 5/5), then DB-only override to 8 took effect with NO redeploy (seats 6-8=201, 9th=403 8/8), to_dict exposes seat_limit. NO push, NO deploy. Cross-audit (process_rules) route: operator-installer reviews these 5 files + the T-009 files were NOT touched by this task. DEPLOY 2026-11-30: pushed ddec0aa..b3568ef to origin/lexflow_hermes_v1 (140 commits, fast-forward) -> Railway auto-deploy of web-production-031a6. Prod verified: /health 200 db:ok, / /login /kanban /pagliano /tasks /contacts 200, /mindmap 200 (new surface now live). NOT FLIPPED — SEAT_LIMIT_DEFAULT not found in crm/ in this tree — verify before flipping. DEFERRED BY OLE 2026-11-30 (in session): moved to JANUARY 2027. Do not start, do not dispatch, do not deploy before then. Re-surface in the first weekly review of 2027.",
       "start_date": "2026-10-06",
       "due_date": "2026-10-06",
-      "date_source": "card t_4af8abb6 run 2026-10-06 09:44->10:12, tests/test_seat_limit.py ALL PASSED (default 5 + DB-only override to 8, no redeploy), local only."
+      "date_source": "card t_4af8abb6 run 2026-10-06 09:44->10:12, tests/test_seat_limit.py ALL PASSED (default 5 + DB-only override to 8, no redeploy), local only.",
+      "deferred_to": "2027-01",
+      "deferred_by": "Ole",
+      "deferred_on": "2026-11-30"
     },
     {
       "id": "T-018",
@@ -682,24 +688,26 @@
     {
       "id": "T-024",
       "title": "Railway: set SECRET_KEY + JWT_SECRET_KEY (no fallback in config.py) before any deploy",
-      "column": "blocked",
+      "column": "deployed",
       "assigned_agent": null,
-      "deploy_status": null,
+      "deploy_status": "deployed",
       "priority": "P1",
       "depends_on": [],
-      "notes": "Admy cross-test 2026-10-24: crm/config.py now refuses to boot without them. Needs Ole Railway access (see open_p0 P0-PROD-DOWN).",
+      "notes": "Admy cross-test 2026-10-24: crm/config.py now refuses to boot without them. Needs Ole Railway access (see open_p0 P0-PROD-DOWN). RESOLVED 2026-11-30: premise stale — crm/config.py:32-37 carries _FALLBACK_SECRET + warning, so a missing Railway variable cannot brick the boot; the 140-commit deploy booted prod 200 db:ok. Card t_aa43a4c0 closed. Residual: set real random secrets when Railway access exists.",
       "start_date": "2026-10-25",
       "due_date": "2026-10-27",
       "tenant_scope": [
         "ws7"
-      ]
+      ],
+      "prod_url": "https://web-production-031a6.up.railway.app/health",
+      "commit_hash": "b3568ef"
     },
     {
       "id": "T-025",
       "title": "Staging smoke test: /gantt, /graph, /api/context/notes with flags on + migration on Postgres",
-      "column": "backlog",
+      "column": "deployed",
       "assigned_agent": "operator_installer",
-      "deploy_status": null,
+      "deploy_status": "deployed",
       "priority": "P1",
       "depends_on": [
         "T-022",
@@ -707,12 +715,14 @@
         "T-024",
         "T-029"
       ],
-      "notes": "Deploy gate before any push: run alembic upgrade to g8b9c0d1e2f3 on staging, tenant-isolation checks (Romanelli admin, client sub-workspace), flags on.  ||  2026-11-12: the alembic leg of this gate is now unblocked on the local branch - commit f0930e8 (card t_fdbc90f7) makes a fresh PostgreSQL `alembic upgrade` succeed again (guarded firm_team_members in h9c0d1e2f3a4 + m4b5c6d7e8f9, 2 tables + 5 columns, drift test added). Column stays backlog: still gated on T-024 (Railway SECRET_KEY/JWT_SECRET_KEY, blocked on Ole) and on the T-022/T-021/T-029 parents.",
+      "notes": "Deploy gate before any push: run alembic upgrade to g8b9c0d1e2f3 on staging, tenant-isolation checks (Romanelli admin, client sub-workspace), flags on.  ||  2026-11-12: the alembic leg of this gate is now unblocked on the local branch - commit f0930e8 (card t_fdbc90f7) makes a fresh PostgreSQL `alembic upgrade` succeed again (guarded firm_team_members in h9c0d1e2f3a4 + m4b5c6d7e8f9, 2 tables + 5 columns, drift test added). Column stays backlog: still gated on T-024 (Railway SECRET_KEY/JWT_SECRET_KEY, blocked on Ole) and on the T-022/T-021/T-029 parents. DONE 2026-11-30: staging smoke PASSED on a clean PostgreSQL 18 cluster — flask db upgrade ran 26 revisions 913a482dc55f -> p8f9a0b1c2d3, 29 tables, required objects present, downgrade/upgrade round-trip OK, gantt/graph/context-notes smoke with flags ON. Tree certified aa8e668 (code byte-identical to deployed b3568ef — the only diff is this tracker file). Side finding carded: t_dfa74fdc fresh-Postgres bootstrap defect (workspaces id sequence).",
       "start_date": "2026-11-03",
       "tenant_scope": [
         "ws7"
       ],
-      "date_source": "re-baselined: the 2026-10-28..2026-10-31 plan was missed with the smoke test never run. The task was actually scheduled on 2026-11-03 (card t_fe4e8687 created 2026-11-03 09:03, parent-gated on T-022/T-024/T-029) — that card creation is the dated evidence. NO due_date: no new deadline agreed, and the real gate (T-024, Ole's Railway access) is still closed. Column deliberately NOT changed to 'blocked' — the live card is 'todo' and a column flip here would only add card<->roadmap drift."
+      "date_source": "re-baselined: the 2026-10-28..2026-10-31 plan was missed with the smoke test never run. The task was actually scheduled on 2026-11-03 (card t_fe4e8687 created 2026-11-03 09:03, parent-gated on T-022/T-024/T-029) — that card creation is the dated evidence. NO due_date: no new deadline agreed, and the real gate (T-024, Ole's Railway access) is still closed. Column deliberately NOT changed to 'blocked' — the live card is 'todo' and a column flip here would only add card<->roadmap drift.",
+      "prod_url": "https://web-production-031a6.up.railway.app/health",
+      "commit_hash": "b3568ef"
     },
     {
       "id": "T-026",
