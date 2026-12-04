@@ -263,6 +263,7 @@ def create_app():
             "agent_enabled": os.environ.get('AGENT_ENABLED', 'false').strip().lower() in _on,
             "notify_enabled": os.environ.get('NOTIFY_BUTTONS_ENABLED', 'false').strip().lower() in _on,
             "roi_calculator_enabled": os.environ.get('ROI_CALCULATOR_ENABLED', 'false').strip().lower() in _on,
+            "insights_enabled": os.environ.get('INSIGHTS_ENABLED', 'false').strip().lower() in _on,
             "roi_tracker_enabled": os.environ.get('ROI_TRACKER_ENABLED', 'false').strip().lower() in _on,
             "app_version": __import__('crm.version', fromlist=['get_version']).get_version(),
             "repo_url": os.environ.get('LEXFLOW_REPO_URL', 'https://github.com/Ole00007/lexflow-crm').rstrip('/'),
@@ -345,6 +346,32 @@ def create_app():
     # Security headers middleware
     BASE_CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
                 "style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https:")
+
+    @app.after_request
+    def inject_version_badge(response):
+        """Review/demo hosts only (SHOW_VERSION_BADGE=1, default off): a small fixed
+        badge with version, branch and commit on every HTML page, so nobody has to guess
+        which build a port serves. Production is unchanged (flag off)."""
+        if os.environ.get('SHOW_VERSION_BADGE', 'false').strip().lower() not in ('1', 'true', 'yes', 'on'):
+            return response
+        try:
+            if response.status_code != 200 or not (response.mimetype or '').startswith('text/html') \
+                    or response.direct_passthrough:
+                return response
+            from html import escape
+            from .version import get_version
+            v = get_version()
+            label = os.environ.get('LEXFLOW_BUILD_LABEL', '')
+            text = escape(f"{label + ' | ' if label else ''}{v['version']} | {v['branch']} @ {v['commit']} | port {request.host.rsplit(':', 1)[-1]}")
+            badge = ('<div id="lf-build-badge" style="position:fixed;left:8px;bottom:8px;z-index:2147483647;'
+                     'background:#111;color:#9fe;font:11px/1.3 ui-monospace,Menlo,monospace;padding:3px 8px;'
+                     'border-radius:4px;opacity:.85;pointer-events:none">' + text + '</div>')
+            body = response.get_data(as_text=True)
+            if '</body>' in body and 'lf-build-badge' not in body:
+                response.set_data(body.replace('</body>', badge + '</body>', 1))
+        except Exception:
+            pass
+        return response
 
     @app.after_request
     def add_security_headers(response):
