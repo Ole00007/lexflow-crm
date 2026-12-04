@@ -806,8 +806,11 @@ def workspace_panel():
         user = User.query.filter_by(id=int(uid), is_deleted=False).first() if uid else None
     except Exception:
         user = None
-    if not user:
-        return redirect(url_for('views.index'))
+    # JWT normally lives in localStorage (not the request header) on a plain
+    # navigation, so the server often cannot know the user here. Render the shell
+    # anyway (like /admin); the page's JS loads /api/workspace with the stored token
+    # and sends anonymous visitors to '/'. A server-side redirect broke the
+    # sidebar "Firm Team" link (it bounced to / -> dashboard/admin).
     return render_template('workspace_panel.html', current_user=user)
 
 
