@@ -263,7 +263,7 @@ def create_app():
             "agent_enabled": os.environ.get('AGENT_ENABLED', 'false').strip().lower() in _on,
             "notify_enabled": os.environ.get('NOTIFY_BUTTONS_ENABLED', 'false').strip().lower() in _on,
             "roi_calculator_enabled": os.environ.get('ROI_CALCULATOR_ENABLED', 'false').strip().lower() in _on,
-            "insights_enabled": os.environ.get('INSIGHTS_ENABLED', 'false').strip().lower() in _on,
+            "insights_enabled": os.environ.get('INSIGHTS_ENABLED', 'true').strip().lower() in _on,
             "roi_tracker_enabled": os.environ.get('ROI_TRACKER_ENABLED', 'false').strip().lower() in _on,
             "app_version": __import__('crm.version', fromlist=['get_version']).get_version(),
             "repo_url": os.environ.get('LEXFLOW_REPO_URL', 'https://github.com/Ole00007/lexflow-crm').rstrip('/'),

@@ -20,7 +20,7 @@ insights_bp = Blueprint('insights', __name__)
 
 
 def _flag_on():
-    return os.environ.get('INSIGHTS_ENABLED', 'false').strip().lower() in ('1', 'true', 'yes', 'on')
+    return os.environ.get('INSIGHTS_ENABLED', 'true').strip().lower() in ('1', 'true', 'yes', 'on')
 
 
 @insights_bp.get('/insights')
